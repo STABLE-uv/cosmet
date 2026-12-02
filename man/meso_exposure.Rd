@@ -2,7 +2,7 @@
 % Please edit documentation in R/exposure.R
 \name{meso_exposure}
 \alias{meso_exposure}
-\title{Measured exposure in a mesocosm experiment}
+\title{Measured exposure in a mesocosm experiment or a water-sediment study}
 \usage{
 meso_exposure(
   data,
@@ -15,17 +15,26 @@ meso_exposure(
   concentration_col = NULL,
   timing_col = NULL,
   unit = NULL,
-  time_unit = "d"
+  time_unit = "d",
+  compartment_col = NULL,
+  substance_col = NULL,
+  parent = NULL,
+  limit_col = NULL,
+  lod_col = NULL,
+  loq_col = NULL,
+  below_limit = NULL
 )
 }
 \arguments{
-\item{data}{A data frame with one row per mesocosm and sampling occasion.
-Tibbles are accepted; grouped data frames are not.}
+\item{data}{A data frame with one row per mesocosm, sampling occasion,
+substance and compartment. Tibbles are accepted; grouped data frames are
+not.}
 
 \item{control}{The level of the treatment column that is the control
 (character; numbers are compared as text, so \code{"0"} for a column of
-concentrations). Controls are kept but left out of fits, time-weighted
-averages and comparisons with the nominal concentration.}
+concentrations), or \code{NULL} for a study without a control (for example a
+laboratory water-sediment study). Controls are kept but left out of fits,
+time-weighted averages and comparisons with the nominal concentration.}
 
 \item{applications}{The applications of the substance (no default). Either
 a vector with their times, on the scale of \code{time_col}, when all the
@@ -38,10 +47,20 @@ data frame with one row per treatment and application and the columns
 concentration of its treatment (\code{concentration_col}). A treatment without
 rows in the data frame (usually the control) has no applications.}
 
-\item{mesocosm_col, time_col, treatment_col, value_col}{Names of the columns
-with the mesocosm, the sampling time (numeric, for example days relative
-to the first application), the treatment and the measured concentration
-(numeric, not negative; \code{NA} when the sample has no value).}
+\item{mesocosm_col}{Name of the column with the mesocosm (or test vessel),
+or \code{NULL} when the replicates have no identity, as in destructive
+sampling, where each vessel is sampled once: then the values of a
+treatment, time, substance and compartment are replicates 1, 2, ... in
+the order of the rows, and replicate \emph{k} of the water and of the sediment
+are taken to come from the same vessel.}
+
+\item{time_col, value_col}{Names of the columns with the sampling time
+(numeric, for example days relative to the first application) and the
+measured value (numeric, not negative; \code{NA} when the sample has no
+value).}
+
+\item{treatment_col}{Name of the column with the treatment, or \code{NULL} for a
+single treatment (named \code{"treated"}; then \code{control} must be \code{NULL}).}
 
 \item{concentration_col}{Name of the column with the nominal concentration
 of each mesocosm (numeric, zero in the control), or \code{NULL} (default). It
@@ -52,60 +71,122 @@ time-weighted averages as a percentage of the nominal concentration.}
 an application time were taken \code{"before"} or \code{"after"} the application
 (\code{NA} for samples taken at other times), or \code{NULL} (default). Without it,
 samples taken at an application time count as taken after it, and a
-mesocosm cannot have two samples at the same time.}
+mesocosm cannot have two samples of a substance and compartment at the
+same time.}
 
-\item{unit}{Unit of the measured and nominal concentrations (for example
-\code{"µg/L"}), or \code{NULL}.}
+\item{unit}{Unit of the measured values and nominal concentrations: \code{NULL},
+one unit for all the compartments (for example \code{"µg/L"} or
+\code{"\% applied"}), or one per compartment, named by compartment (for
+example \code{c(water = "µg/L", sediment = "µg/kg dw")}).}
 
 \item{time_unit}{Unit of time, used to label rate constants and
 half-lives (default \code{"d"}).}
+
+\item{compartment_col}{Name of the column with the compartment of each
+value (for example \code{"water"}, \code{"sediment"} or \code{"total"}), or \code{NULL}
+(default) for a single compartment, \code{"water"}.}
+
+\item{substance_col}{Name of the column with the substance of each value
+(the applied substance and its metabolites), or \code{NULL} (default) for a
+single substance, named after \code{value_col}.}
+
+\item{parent}{The applied substance, a level of \code{substance_col}; needed
+when there is more than one substance. Without \code{substance_col} it is the
+name of the single substance.}
+
+\item{limit_col}{Name of a column that marks the values below a limit:
+\code{"<LOD"} (not detected: below the limit of detection), \code{"<LOQ"}
+(detected, below the limit of quantification) or \code{NA} (or \code{""}) for a
+quantified value; or \code{NULL} (default) when no value is marked.}
+
+\item{lod_col, loq_col}{Names of the columns with the limit of detection and
+the limit of quantification of each sample, in its unit (\code{NA} where not
+known), or \code{NULL}. The rows marked \code{"<LOD"} need the LOD and those marked
+\code{"<LOQ"} the LOQ (and, with \code{below_limit = "focus"}, also the LOD when
+they have no measured value).}
+
+\item{below_limit}{How the values marked in \code{limit_col} are treated (no
+default: it must be chosen when there are marked values). One of
+\itemize{
+\item \code{"focus"}: the rules of FOCUS (2014, section 6.1.4): a value between
+the LOD and the LOQ keeps its measured value, or else takes
+\eqn{(LOQ + LOD) / 2}; a value below the LOD takes \eqn{LOD / 2};
+the samples after the first value below the LOD are omitted, unless a
+later sample is quantified at or above the LOQ;
+\item \code{"half"}: half the limit (\eqn{LOD / 2} or \eqn{LOQ / 2});
+\item \code{"limit"}: the limit itself (an upper bound);
+\item \code{"zero"}: zero (a lower bound);
+\item \code{"omit"}: the marked values are left out;
+\item \code{"censored"}: the marked values are kept as censored: below the LOD,
+or between the LOD and the LOQ. \code{\link[=fit_kinetics]{fit_kinetics()}} uses them as such in
+its likelihood; the other functions, which need a number, leave them
+out like missing values.
+}}
 }
 \value{
 An object of class \code{meso_exposure}: a list with
 \itemize{
-\item \code{data}: one row per sample, ordered by mesocosm, time and timing
-(before, then after), with columns \code{mesocosm} (character), \code{treatment}
-(character), \code{concentration} (nominal; \code{NA} without
-\code{concentration_col}), \code{time}, \code{timing} (\code{"before"}, \code{"after"} or \code{NA}),
-\code{period} (integer: number of the application of its treatment that the
-sample follows, 0 before the first one), \code{application} (time of that
-application, \code{NA} in period 0), \code{elapsed} (time since that
-application), \code{value} (in \code{unit}) and \code{value_status} (\code{"measured"} for
-a positive value, \code{"zero"} or \code{"missing"});
+\item \code{data}: one row per sample, ordered by mesocosm, substance,
+compartment, time and timing (before, then after), with columns
+\code{mesocosm} (character), \code{treatment} (character), \code{concentration}
+(nominal; \code{NA} without \code{concentration_col}), \code{time}, \code{timing}
+(\code{"before"}, \code{"after"} or \code{NA}), \code{period} (integer: number of the
+application of its treatment that the sample follows, 0 before the
+first one), \code{application} (time of that application, \code{NA} in period
+0), \code{elapsed} (time since that application), \code{value} (the value used,
+in the unit of its compartment), \code{value_status} (\code{"measured"} for a
+positive value, \code{"zero"}, \code{"missing"}, \code{"substituted"} for a marked
+value replaced by a number, \code{"omitted"} or \code{"censored"}), \code{substance},
+\code{compartment}, \code{reported} (the value of \code{value_col}), \code{limit}
+(\code{"<LOD"}, \code{"<LOQ"} or \code{NA}), \code{lod} and \code{loq};
 \item \code{applications}: one row per treatment and application, with
 \code{treatment}, \code{application} (1, 2, ...), \code{time} and \code{nominal} (the
 nominal concentration that it adds; \code{NA} when unknown);
 \item \code{design}: one row per mesocosm with its treatment and concentration;
-\item \code{settings}: the control, the order of the treatments, whether all the
-treatments share the schedule (\code{shared_schedule}), the units, whether
-the timing at the applications was assumed (\code{timing_assumed}) and the
-original column names;
-\item \code{diagnostics}: counts of measured, zero and missing values, and of
-samples of treated mesocosms taken before their first application.
+\item \code{settings}: the control, the order of the treatments, the substances,
+the parent, the compartments, the units (one per compartment), the
+treatment of the values below a limit, whether all the treatments
+share the schedule (\code{shared_schedule}), whether the timing at the
+applications was assumed (\code{timing_assumed}) and the original column
+names;
+\item \code{diagnostics}: counts of measured, zero, missing, substituted, omitted
+and censored values, and of samples of treated mesocosms taken before
+their first application.
 }
 }
 \description{
-\code{meso_exposure()} validates a table of concentrations of the test substance
-measured in the mesocosms, with one row per mesocosm and sampling occasion,
-and assigns every sample to the application that preceded it. Its result is
-the input of \code{\link[=fit_dissipation]{fit_dissipation()}}, \code{\link[=calc_twa]{calc_twa()}}, \code{\link[=compare_nominal]{compare_nominal()}} and
-\code{\link[=plot_exposure]{plot_exposure()}}.
+\code{meso_exposure()} validates a table of concentrations measured in the
+mesocosms or test vessels, with one row per mesocosm, sampling occasion,
+substance and compartment, and assigns every sample to the application
+that preceded it. The substances can be the applied substance and its
+metabolites, and the compartments the water, the sediment or the whole
+system, each with its own unit. Its result is the input of
+\code{\link[=fit_dissipation]{fit_dissipation()}}, \code{\link[=fit_kinetics]{fit_kinetics()}}, \code{\link[=fit_water_sediment]{fit_water_sediment()}},
+\code{\link[=calc_twa]{calc_twa()}}, \code{\link[=compare_nominal]{compare_nominal()}}, \code{\link[=express_noec]{express_noec()}}, \code{\link[=to_mkin]{to_mkin()}},
+\code{\link[=plot_exposure]{plot_exposure()}} and \code{\link[=plot_mass_balance]{plot_mass_balance()}}.
 }
-\section{Missing values and zeros}{
+\section{Missing values, zeros and limits}{
 
-A missing value (\code{NA}) is a sample without a usable measurement: not
-analysed, lost, or reported below a limit without a number. It is kept,
-marked \code{"missing"} and left out of \code{\link[=fit_dissipation]{fit_dissipation()}}, \code{\link[=calc_twa]{calc_twa()}} and
-\code{\link[=compare_nominal]{compare_nominal()}}; it is never replaced. A zero is kept as given. Values
-below a limit of quantification are not substituted by the package: if a
-number is wanted for them (for example half the limit), put it in \code{data}.
+A missing value (\code{NA}) that is not marked in \code{limit_col} is a sample
+without a usable measurement (not analysed or lost). It is kept, marked
+\code{"missing"} and left out of the fits and averages; it is never replaced. A
+zero is kept as given. A value below a limit is replaced, omitted or kept
+as censored only as \code{below_limit} says, and \code{reported} keeps what was
+given. With \code{"focus"}, the samples after the first non-detect are looked
+for in each mesocosm, substance and compartment, in time order; without
+\code{mesocosm_col}, or when each mesocosm is sampled only once (destructive
+sampling), in each treatment, substance and compartment, where a time
+counts as a non-detect when all its values are below the LOD.
 }
 
 \section{Assumptions}{
 
 The mesocosm is the experimental unit, with a single treatment for the
 whole experiment, and every application of a treatment reaches all its
-mesocosms at the same time.
+mesocosms at the same time. The values of different compartments can be
+added (as in \code{\link[=fit_kinetics]{fit_kinetics()}} with several compartments, or in
+\code{\link[=fit_water_sediment]{fit_water_sediment()}}) only when they share a unit that measures amounts,
+such as the percentage of the applied radioactivity.
 }
 
 \examples{
@@ -135,8 +216,24 @@ p <- meso_exposure(pulses, control = "control", applications = schedule,
                    unit = "µg/L")
 p
 p$applications
+
+# A laboratory water-sediment study: parent and metabolite in water and
+# sediment, in \% of the applied radioactivity, two vessels per time
+ws <- meso_exposure(subset(water_sediment, system == "pond"), control = NULL,
+                    applications = 0, mesocosm_col = NULL, time_col = "day",
+                    treatment_col = NULL, value_col = "value",
+                    substance_col = "substance", compartment_col = "compartment",
+                    parent = "parent", unit = "\% applied", limit_col = "limit",
+                    lod_col = "lod", loq_col = "loq", below_limit = "focus")
+ws
+}
+\references{
+FOCUS (2014). \emph{Generic guidance for estimating persistence and degradation
+kinetics from environmental fate studies on pesticides in EU registration},
+version 1.1 (18 December 2014), section 6.1.4.
 }
 \seealso{
-\code{\link[=fit_dissipation]{fit_dissipation()}}, \code{\link[=calc_twa]{calc_twa()}}, \code{\link[=compare_nominal]{compare_nominal()}},
-\code{\link[=plot_exposure]{plot_exposure()}}, \link{azoxy_exposure}.
+\code{\link[=fit_dissipation]{fit_dissipation()}}, \code{\link[=fit_kinetics]{fit_kinetics()}}, \code{\link[=fit_water_sediment]{fit_water_sediment()}},
+\code{\link[=calc_twa]{calc_twa()}}, \code{\link[=compare_nominal]{compare_nominal()}}, \code{\link[=plot_exposure]{plot_exposure()}},
+\code{\link[=plot_mass_balance]{plot_mass_balance()}}, \link{azoxy_exposure}, \link{water_sediment}.
 }

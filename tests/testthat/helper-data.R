@@ -142,3 +142,21 @@ azoxy_zoo <- function(habitat = "eutrophic_lake", taxa = NULL, A = 10) {
                  unit = "individuals/L", applications = c(0, 14))
   transform_response(d, A = A)
 }
+
+# A FOCUS (2006) dataset of mkin (columns name, time, value) as an exposure
+# object: one treatment, no control, replicates without identity.
+focus_exposure <- function(d, parent = "parent", ...) {
+  meso_exposure(as.data.frame(d), control = NULL, applications = 0, mesocosm_col = NULL,
+                treatment_col = NULL, time_col = "time", value_col = "value",
+                substance_col = "name", parent = parent, ...)
+}
+
+# One system of the simulated water-sediment study, in % of the applied.
+ws_exposure <- function(system = "river", below_limit = "focus") {
+  meso_exposure(water_sediment[water_sediment$system == system, ], control = NULL,
+                applications = 0, mesocosm_col = "vessel", time_col = "day",
+                treatment_col = NULL, substance_col = "substance",
+                compartment_col = "compartment", parent = "parent", unit = "% applied",
+                limit_col = "limit", lod_col = "lod", loq_col = "loq",
+                below_limit = below_limit)
+}

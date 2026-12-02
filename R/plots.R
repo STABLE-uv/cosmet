@@ -12,7 +12,7 @@ palette_steps <- function(k, palette, begin, end, direction = 1) {
 # lower concentrations. The lightest step (0.75 on the map) still has a
 # contrast of at least 2:1 with a white background in every map.
 treatment_colours <- function(levels_trt, colours = NULL, palette = "viridis",
-                              call = sys.call(-1)) {
+                              control = TRUE, call = sys.call(-1)) {
   n <- length(levels_trt)
   if (!is.null(colours)) {
     if (!is.character(colours) || anyNA(colours)) {
@@ -32,13 +32,13 @@ treatment_colours <- function(levels_trt, colours = NULL, palette = "viridis",
     }
     return(stats::setNames(colours, levels_trt))
   }
-  k <- n - 1L
+  k <- if (control) n - 1L else n
   steps <- if (k == 1L) {
     palette_steps(3L, palette, begin = 0.15, end = 0.75)[2L]
   } else {
     palette_steps(k, palette, begin = 0.15, end = 0.75, direction = -1)
   }
-  stats::setNames(c("grey45", steps), levels_trt)
+  stats::setNames(c(if (control) "grey45", steps), levels_trt)
 }
 
 # Sequential fills for ordered classes, darkest first, and the text colour

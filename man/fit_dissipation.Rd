@@ -10,7 +10,9 @@ fit_dissipation(
   by = "treatment",
   k_by = "period",
   periods = NULL,
-  level = 0.95
+  level = 0.95,
+  substance = NULL,
+  compartment = NULL
 )
 }
 \arguments{
@@ -33,6 +35,10 @@ period after the first application of each treatment, 2 after the second,
 applications has no rows for the periods it lacks.}
 
 \item{level}{Confidence level of the intervals (default 0.95).}
+
+\item{substance, compartment}{The substance and the compartment of \code{x} to
+use (defaults: the applied substance, and the only compartment; required
+when \code{x} has several).}
 }
 \value{
 An object of class \code{meso_dissipation}: a list with

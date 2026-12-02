@@ -1,17 +1,23 @@
-#' Measured exposure in a mesocosm experiment
+#' Measured exposure in a mesocosm experiment or a water-sediment study
 #'
-#' `meso_exposure()` validates a table of concentrations of the test substance
-#' measured in the mesocosms, with one row per mesocosm and sampling occasion,
-#' and assigns every sample to the application that preceded it. Its result is
-#' the input of [fit_dissipation()], [calc_twa()], [compare_nominal()] and
-#' [plot_exposure()].
+#' `meso_exposure()` validates a table of concentrations measured in the
+#' mesocosms or test vessels, with one row per mesocosm, sampling occasion,
+#' substance and compartment, and assigns every sample to the application
+#' that preceded it. The substances can be the applied substance and its
+#' metabolites, and the compartments the water, the sediment or the whole
+#' system, each with its own unit. Its result is the input of
+#' [fit_dissipation()], [fit_kinetics()], [fit_water_sediment()],
+#' [calc_twa()], [compare_nominal()], [express_noec()], [to_mkin()],
+#' [plot_exposure()] and [plot_mass_balance()].
 #'
-#' @param data A data frame with one row per mesocosm and sampling occasion.
-#'   Tibbles are accepted; grouped data frames are not.
+#' @param data A data frame with one row per mesocosm, sampling occasion,
+#'   substance and compartment. Tibbles are accepted; grouped data frames are
+#'   not.
 #' @param control The level of the treatment column that is the control
 #'   (character; numbers are compared as text, so `"0"` for a column of
-#'   concentrations). Controls are kept but left out of fits, time-weighted
-#'   averages and comparisons with the nominal concentration.
+#'   concentrations), or `NULL` for a study without a control (for example a
+#'   laboratory water-sediment study). Controls are kept but left out of fits,
+#'   time-weighted averages and comparisons with the nominal concentration.
 #' @param applications The applications of the substance (no default). Either
 #'   a vector with their times, on the scale of `time_col`, when all the
 #'   treatments were applied at the same times (a single number for a single
@@ -22,10 +28,18 @@
 #'   `unit`). Without `nominal`, each application adds the nominal
 #'   concentration of its treatment (`concentration_col`). A treatment without
 #'   rows in the data frame (usually the control) has no applications.
-#' @param mesocosm_col,time_col,treatment_col,value_col Names of the columns
-#'   with the mesocosm, the sampling time (numeric, for example days relative
-#'   to the first application), the treatment and the measured concentration
-#'   (numeric, not negative; `NA` when the sample has no value).
+#' @param mesocosm_col Name of the column with the mesocosm (or test vessel),
+#'   or `NULL` when the replicates have no identity, as in destructive
+#'   sampling, where each vessel is sampled once: then the values of a
+#'   treatment, time, substance and compartment are replicates 1, 2, ... in
+#'   the order of the rows, and replicate *k* of the water and of the sediment
+#'   are taken to come from the same vessel.
+#' @param time_col,value_col Names of the columns with the sampling time
+#'   (numeric, for example days relative to the first application) and the
+#'   measured value (numeric, not negative; `NA` when the sample has no
+#'   value).
+#' @param treatment_col Name of the column with the treatment, or `NULL` for a
+#'   single treatment (named `"treated"`; then `control` must be `NULL`).
 #' @param concentration_col Name of the column with the nominal concentration
 #'   of each mesocosm (numeric, zero in the control), or `NULL` (default). It
 #'   orders the treatments, labels the plots and is the reference of the
@@ -34,48 +48,103 @@
 #'   an application time were taken `"before"` or `"after"` the application
 #'   (`NA` for samples taken at other times), or `NULL` (default). Without it,
 #'   samples taken at an application time count as taken after it, and a
-#'   mesocosm cannot have two samples at the same time.
-#' @param unit Unit of the measured and nominal concentrations (for example
-#'   `"µg/L"`), or `NULL`.
+#'   mesocosm cannot have two samples of a substance and compartment at the
+#'   same time.
+#' @param unit Unit of the measured values and nominal concentrations: `NULL`,
+#'   one unit for all the compartments (for example `"µg/L"` or
+#'   `"% applied"`), or one per compartment, named by compartment (for
+#'   example `c(water = "µg/L", sediment = "µg/kg dw")`).
 #' @param time_unit Unit of time, used to label rate constants and
 #'   half-lives (default `"d"`).
+#' @param compartment_col Name of the column with the compartment of each
+#'   value (for example `"water"`, `"sediment"` or `"total"`), or `NULL`
+#'   (default) for a single compartment, `"water"`.
+#' @param substance_col Name of the column with the substance of each value
+#'   (the applied substance and its metabolites), or `NULL` (default) for a
+#'   single substance, named after `value_col`.
+#' @param parent The applied substance, a level of `substance_col`; needed
+#'   when there is more than one substance. Without `substance_col` it is the
+#'   name of the single substance.
+#' @param limit_col Name of a column that marks the values below a limit:
+#'   `"<LOD"` (not detected: below the limit of detection), `"<LOQ"`
+#'   (detected, below the limit of quantification) or `NA` (or `""`) for a
+#'   quantified value; or `NULL` (default) when no value is marked.
+#' @param lod_col,loq_col Names of the columns with the limit of detection and
+#'   the limit of quantification of each sample, in its unit (`NA` where not
+#'   known), or `NULL`. The rows marked `"<LOD"` need the LOD and those marked
+#'   `"<LOQ"` the LOQ (and, with `below_limit = "focus"`, also the LOD when
+#'   they have no measured value).
+#' @param below_limit How the values marked in `limit_col` are treated (no
+#'   default: it must be chosen when there are marked values). One of
+#'   * `"focus"`: the rules of FOCUS (2014, section 6.1.4): a value between
+#'     the LOD and the LOQ keeps its measured value, or else takes
+#'     \eqn{(LOQ + LOD) / 2}; a value below the LOD takes \eqn{LOD / 2};
+#'     the samples after the first value below the LOD are omitted, unless a
+#'     later sample is quantified at or above the LOQ;
+#'   * `"half"`: half the limit (\eqn{LOD / 2} or \eqn{LOQ / 2});
+#'   * `"limit"`: the limit itself (an upper bound);
+#'   * `"zero"`: zero (a lower bound);
+#'   * `"omit"`: the marked values are left out;
+#'   * `"censored"`: the marked values are kept as censored: below the LOD,
+#'     or between the LOD and the LOQ. [fit_kinetics()] uses them as such in
+#'     its likelihood; the other functions, which need a number, leave them
+#'     out like missing values.
 #'
 #' @return An object of class `meso_exposure`: a list with
-#'   * `data`: one row per sample, ordered by mesocosm, time and timing
-#'     (before, then after), with columns `mesocosm` (character), `treatment`
-#'     (character), `concentration` (nominal; `NA` without
-#'     `concentration_col`), `time`, `timing` (`"before"`, `"after"` or `NA`),
-#'     `period` (integer: number of the application of its treatment that the
-#'     sample follows, 0 before the first one), `application` (time of that
-#'     application, `NA` in period 0), `elapsed` (time since that
-#'     application), `value` (in `unit`) and `value_status` (`"measured"` for
-#'     a positive value, `"zero"` or `"missing"`);
+#'   * `data`: one row per sample, ordered by mesocosm, substance,
+#'     compartment, time and timing (before, then after), with columns
+#'     `mesocosm` (character), `treatment` (character), `concentration`
+#'     (nominal; `NA` without `concentration_col`), `time`, `timing`
+#'     (`"before"`, `"after"` or `NA`), `period` (integer: number of the
+#'     application of its treatment that the sample follows, 0 before the
+#'     first one), `application` (time of that application, `NA` in period
+#'     0), `elapsed` (time since that application), `value` (the value used,
+#'     in the unit of its compartment), `value_status` (`"measured"` for a
+#'     positive value, `"zero"`, `"missing"`, `"substituted"` for a marked
+#'     value replaced by a number, `"omitted"` or `"censored"`), `substance`,
+#'     `compartment`, `reported` (the value of `value_col`), `limit`
+#'     (`"<LOD"`, `"<LOQ"` or `NA`), `lod` and `loq`;
 #'   * `applications`: one row per treatment and application, with
 #'     `treatment`, `application` (1, 2, ...), `time` and `nominal` (the
 #'     nominal concentration that it adds; `NA` when unknown);
 #'   * `design`: one row per mesocosm with its treatment and concentration;
-#'   * `settings`: the control, the order of the treatments, whether all the
-#'     treatments share the schedule (`shared_schedule`), the units, whether
-#'     the timing at the applications was assumed (`timing_assumed`) and the
-#'     original column names;
-#'   * `diagnostics`: counts of measured, zero and missing values, and of
-#'     samples of treated mesocosms taken before their first application.
+#'   * `settings`: the control, the order of the treatments, the substances,
+#'     the parent, the compartments, the units (one per compartment), the
+#'     treatment of the values below a limit, whether all the treatments
+#'     share the schedule (`shared_schedule`), whether the timing at the
+#'     applications was assumed (`timing_assumed`) and the original column
+#'     names;
+#'   * `diagnostics`: counts of measured, zero, missing, substituted, omitted
+#'     and censored values, and of samples of treated mesocosms taken before
+#'     their first application.
 #'
-#' @section Missing values and zeros:
-#' A missing value (`NA`) is a sample without a usable measurement: not
-#' analysed, lost, or reported below a limit without a number. It is kept,
-#' marked `"missing"` and left out of [fit_dissipation()], [calc_twa()] and
-#' [compare_nominal()]; it is never replaced. A zero is kept as given. Values
-#' below a limit of quantification are not substituted by the package: if a
-#' number is wanted for them (for example half the limit), put it in `data`.
+#' @section Missing values, zeros and limits:
+#' A missing value (`NA`) that is not marked in `limit_col` is a sample
+#' without a usable measurement (not analysed or lost). It is kept, marked
+#' `"missing"` and left out of the fits and averages; it is never replaced. A
+#' zero is kept as given. A value below a limit is replaced, omitted or kept
+#' as censored only as `below_limit` says, and `reported` keeps what was
+#' given. With `"focus"`, the samples after the first non-detect are looked
+#' for in each mesocosm, substance and compartment, in time order; without
+#' `mesocosm_col`, or when each mesocosm is sampled only once (destructive
+#' sampling), in each treatment, substance and compartment, where a time
+#' counts as a non-detect when all its values are below the LOD.
 #'
 #' @section Assumptions:
 #' The mesocosm is the experimental unit, with a single treatment for the
 #' whole experiment, and every application of a treatment reaches all its
-#' mesocosms at the same time.
+#' mesocosms at the same time. The values of different compartments can be
+#' added (as in [fit_kinetics()] with several compartments, or in
+#' [fit_water_sediment()]) only when they share a unit that measures amounts,
+#' such as the percentage of the applied radioactivity.
 #'
-#' @seealso [fit_dissipation()], [calc_twa()], [compare_nominal()],
-#'   [plot_exposure()], [azoxy_exposure].
+#' @references
+#' FOCUS (2014). *Generic guidance for estimating persistence and degradation
+#' kinetics from environmental fate studies on pesticides in EU registration*,
+#' version 1.1 (18 December 2014), section 6.1.4.
+#' @seealso [fit_dissipation()], [fit_kinetics()], [fit_water_sediment()],
+#'   [calc_twa()], [compare_nominal()], [plot_exposure()],
+#'   [plot_mass_balance()], [azoxy_exposure], [water_sediment].
 #' @export
 #' @examples
 #' # Two applications, on days 0 and 14, in all the treatments
@@ -104,14 +173,28 @@
 #'                    unit = "µg/L")
 #' p
 #' p$applications
+#'
+#' # A laboratory water-sediment study: parent and metabolite in water and
+#' # sediment, in % of the applied radioactivity, two vessels per time
+#' ws <- meso_exposure(subset(water_sediment, system == "pond"), control = NULL,
+#'                     applications = 0, mesocosm_col = NULL, time_col = "day",
+#'                     treatment_col = NULL, value_col = "value",
+#'                     substance_col = "substance", compartment_col = "compartment",
+#'                     parent = "parent", unit = "% applied", limit_col = "limit",
+#'                     lod_col = "lod", loq_col = "loq", below_limit = "focus")
+#' ws
 meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm",
                           time_col = "time", treatment_col = "treatment",
                           value_col = "value", concentration_col = NULL,
-                          timing_col = NULL, unit = NULL, time_unit = "d") {
+                          timing_col = NULL, unit = NULL, time_unit = "d",
+                          compartment_col = NULL, substance_col = NULL, parent = NULL,
+                          limit_col = NULL, lod_col = NULL, loq_col = NULL,
+                          below_limit = NULL) {
   if (missing(control)) {
     abort_input(paste(
       "`control` is missing: give the level of the treatment column that is",
-      "the control, for example control = \"0\" or control = \"C\"."
+      "the control, for example control = \"0\" or control = \"C\", or NULL",
+      "for a study without a control."
     ))
   }
   if (missing(applications)) {
@@ -122,21 +205,41 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
     ))
   }
   check_data_frame(data, allow_empty = FALSE)
-  check_string(mesocosm_col)
+  check_string(mesocosm_col, allow_null = TRUE)
   check_string(time_col)
-  check_string(treatment_col)
+  check_string(treatment_col, allow_null = TRUE)
   check_string(value_col)
   check_string(concentration_col, allow_null = TRUE)
   check_string(timing_col, allow_null = TRUE)
-  check_string(unit, allow_null = TRUE)
   check_string(time_unit)
+  check_string(compartment_col, allow_null = TRUE)
+  check_string(substance_col, allow_null = TRUE)
+  check_string(parent, allow_null = TRUE)
+  check_string(limit_col, allow_null = TRUE)
+  check_string(lod_col, allow_null = TRUE)
+  check_string(loq_col, allow_null = TRUE)
+  if (!is.null(below_limit)) {
+    check_choice(below_limit, c("focus", "half", "limit", "zero", "omit", "censored"))
+  }
   cols <- c(mesocosm_col = mesocosm_col, time_col = time_col,
             treatment_col = treatment_col, value_col = value_col,
-            concentration_col = concentration_col, timing_col = timing_col)
+            concentration_col = concentration_col, timing_col = timing_col,
+            compartment_col = compartment_col, substance_col = substance_col,
+            limit_col = limit_col, lod_col = lod_col, loq_col = loq_col)
   check_columns(data, cols)
+  n <- nrow(data)
 
-  mesocosm <- key_text(data[[mesocosm_col]], mesocosm_col)
-  treatment <- key_text(data[[treatment_col]], treatment_col)
+  if (is.null(treatment_col)) {
+    if (!is.null(control)) {
+      abort_input(paste(
+        "Without `treatment_col` there is a single treatment and no control:",
+        "set control = NULL, or give the column with the treatments."
+      ))
+    }
+    treatment <- rep("treated", n)
+  } else {
+    treatment <- key_text(data[[treatment_col]], treatment_col)
+  }
   if (inherits(data[[time_col]], c("Date", "POSIXt"))) {
     abort_input(sprintf(
       paste(
@@ -149,19 +252,61 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
   }
   check_numeric_column(data, time_col)
   check_numeric_column(data, value_col, lower = 0, allow_na = TRUE)
-  concentration <- rep(NA_real_, nrow(data))
+  concentration <- rep(NA_real_, n)
   if (!is.null(concentration_col)) {
     check_numeric_column(data, concentration_col, lower = 0)
     concentration <- as.numeric(data[[concentration_col]])
   }
-  if (is.numeric(control) && length(control) == 1L && is.finite(control)) {
-    control <- as.character(control)
+  if (!is.null(control)) {
+    if (is.numeric(control) && length(control) == 1L && is.finite(control)) {
+      control <- as.character(control)
+    }
+    check_string(control)
   }
-  check_string(control)
   time <- as.numeric(data[[time_col]])
+  substance <- if (is.null(substance_col)) {
+    rep(if (is.null(parent)) value_col else parent, n)
+  } else {
+    key_text(data[[substance_col]], substance_col)
+  }
+  substances <- unique(substance)
+  if (is.null(parent)) {
+    if (length(substances) > 1L) {
+      abort_input(sprintf(
+        paste(
+          "There are %d substances in column '%s' (%s): give the applied one in",
+          "`parent`."
+        ),
+        length(substances), substance_col, format_items(quote_items(substances))
+      ))
+    }
+    parent <- substances
+  } else if (!parent %in% substances) {
+    abort_input(sprintf("`parent` = %s is not in column '%s', whose substances are %s.",
+                        quote_items(parent), substance_col,
+                        format_items(quote_items(substances))))
+  }
+  substances <- c(parent, setdiff(substances, parent))
+  compartment <- if (is.null(compartment_col)) {
+    rep("water", n)
+  } else {
+    key_text(data[[compartment_col]], compartment_col)
+  }
+  compartments <- unique(compartment)
+  unit <- exposure_units(unit, compartments, compartment_col)
+
+  limits <- exposure_limits(data, limit_col, lod_col, loq_col, below_limit, cols)
+  value <- as.numeric(data[[value_col]])
+  timing_raw <- if (is.null(timing_col)) NULL else data[[timing_col]]
+
+  if (is.null(mesocosm_col)) {
+    mesocosm <- replicate_ids(treatment, time, timing_raw, substance, compartment)
+  } else {
+    mesocosm <- key_text(data[[mesocosm_col]], mesocosm_col)
+  }
   obs <- data.frame(mesocosm = mesocosm, treatment = treatment,
                     concentration = concentration, time = time,
-                    value = as.numeric(data[[value_col]]), stringsAsFactors = FALSE)
+                    value = value, stringsAsFactors = FALSE)
   design <- build_design(obs, control, has_concentration = !is.null(concentration_col),
                          cols = cols)
   treatments <- design_levels(design, control)
@@ -172,11 +317,11 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
   # Samples taken at an application time of their treatment: before or after it.
   at_app <- vapply(seq_along(time), function(i) time[i] %in% app_times[[treatment[i]]],
                    logical(1))
-  treated <- treatment != control
-  timing <- rep(NA_character_, nrow(data))
+  treated <- !is_control(treatment, control)
+  timing <- rep(NA_character_, n)
   timing_assumed <- FALSE
   if (!is.null(timing_col)) {
-    tm <- data[[timing_col]]
+    tm <- timing_raw
     if (is.factor(tm)) tm <- as.character(tm)
     if (!is.character(tm) && !all(is.na(tm))) {
       abort_input(sprintf("Column '%s' must hold \"before\", \"after\" or NA, not %s.",
@@ -222,9 +367,9 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
     timing[at_app] <- "after"
     timing_assumed <- TRUE
   }
-  obs$timing <- timing
 
-  key <- paste(obs$mesocosm, format_time_key(obs$time), obs$timing, sep = "\u001f")
+  key <- paste(mesocosm, format_time_key(time), timing, substance, compartment,
+               sep = "\u001f")
   dup <- which(duplicated(key) | duplicated(key, fromLast = TRUE))
   if (length(dup) > 0L) {
     hint <- if (is.null(timing_col) && any(at_app[dup])) {
@@ -234,7 +379,10 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
       ""
     }
     abort_input(sprintf(
-      "Each mesocosm can have one sample per time (and timing); these rows repeat one: %s.%s",
+      paste(
+        "Each mesocosm can have one value per time (and timing), substance and",
+        "compartment; these rows repeat one: %s.%s"
+      ),
       format_rows(dup), hint
     ))
   }
@@ -242,47 +390,281 @@ meso_exposure <- function(data, control, applications, mesocosm_col = "mesocosm"
   # Application period: number of applications of the treatment at or before
   # the time; a sample taken right before an application belongs to the
   # previous one.
-  period <- integer(nrow(obs))
-  application <- rep(NA_real_, nrow(obs))
-  for (trt in unique(obs$treatment)) {
-    i <- which(obs$treatment == trt)
+  period <- integer(n)
+  application <- rep(NA_real_, n)
+  for (trt in unique(treatment)) {
+    i <- which(treatment == trt)
     tt <- app_times[[trt]]
     if (length(tt) == 0L) next
-    p <- findInterval(obs$time[i], tt)
-    before <- obs$timing[i] %in% "before" & at_app[i]
+    p <- findInterval(time[i], tt)
+    before <- timing[i] %in% "before" & at_app[i]
     p[before] <- p[before] - 1L
     period[i] <- p
     application[i[p > 0L]] <- tt[p[p > 0L]]
   }
-  status <- ifelse(is.na(obs$value), "missing", ifelse(obs$value == 0, "zero", "measured"))
+  status <- ifelse(is.na(value), "missing", ifelse(value == 0, "zero", "measured"))
   out <- data.frame(
-    mesocosm = obs$mesocosm, treatment = obs$treatment,
-    concentration = obs$concentration, time = obs$time, timing = obs$timing,
-    period = as.integer(period), application = application,
-    elapsed = obs$time - application, value = obs$value, value_status = status,
-    stringsAsFactors = FALSE
+    mesocosm = mesocosm, treatment = treatment, concentration = concentration,
+    time = time, timing = timing, period = as.integer(period), application = application,
+    elapsed = time - application, value = value, value_status = status,
+    substance = substance, compartment = compartment, reported = value,
+    limit = limits$limit, lod = limits$lod, loq = limits$loq, stringsAsFactors = FALSE
   )
-  ord <- order(out$mesocosm, out$time, match(out$timing, c("before", "after"), nomatch = 0L),
-               method = "radix")
+  # With destructive sampling (each mesocosm sampled at a single time), the
+  # series of the FOCUS rule are the treatments.
+  series_by_mesocosm <- !is.null(mesocosm_col) &&
+    any(tapply(out$time, out$mesocosm, function(z) length(unique(z))) > 1L)
+  out <- apply_below_limit(out, below_limit, by_mesocosm = series_by_mesocosm)
+  ord <- order(out$mesocosm, match(out$substance, substances),
+               match(out$compartment, compartments), out$time,
+               match(out$timing, c("before", "after"), nomatch = 0L), method = "radix")
   out <- out[ord, , drop = FALSE]
   rownames(out) <- NULL
 
   settings <- list(
-    control = control, treatments = treatments,
+    control = control, has_control = !is.null(control), treatments = treatments,
     has_concentration = !is.null(concentration_col), shared_schedule = shared,
     unit = unit, time_unit = time_unit, timing_assumed = timing_assumed,
+    substances = substances, parent = parent, compartments = compartments,
+    below_limit = below_limit, mesocosm_identity = !is.null(mesocosm_col),
     columns = as.list(cols)
   )
-  treated_out <- out$treatment != control
+  treated_out <- !is_control(out$treatment, control)
   diagnostics <- list(
     n_measured = sum(out$value_status == "measured"),
     n_zero = sum(out$value_status == "zero"),
     n_missing = sum(out$value_status == "missing"),
+    n_substituted = sum(out$value_status == "substituted"),
+    n_omitted = sum(out$value_status == "omitted"),
+    n_censored = sum(out$value_status == "censored"),
     n_before_first = sum(treated_out & out$period == 0L)
   )
   structure(list(data = out, applications = schedule, design = design,
                  settings = settings, diagnostics = diagnostics),
             class = "meso_exposure")
+}
+
+# TRUE for the rows of the control (none when there is no control).
+is_control <- function(treatment, control) {
+  if (is.null(control)) rep(FALSE, length(treatment)) else treatment == control
+}
+
+# One substance and compartment of a meso_exposure object, for the functions
+# that work on one series of values; the unit becomes that of the compartment.
+select_exposure <- function(x, substance = NULL, compartment = NULL, call = sys.call(-1)) {
+  s <- x$settings
+  check_string(substance, allow_null = TRUE, call = call)
+  check_string(compartment, allow_null = TRUE, call = call)
+  if (is.null(substance)) {
+    substance <- s$parent
+  } else if (!substance %in% s$substances) {
+    abort_input(sprintf("`substance` = %s is not in `x`, whose substances are %s.",
+                        quote_items(substance), format_items(quote_items(s$substances))),
+                call = call)
+  }
+  if (is.null(compartment)) {
+    if (length(s$compartments) > 1L) {
+      abort_input(sprintf(
+        "`x` has %d compartments (%s): choose one with `compartment`.",
+        length(s$compartments), format_items(quote_items(s$compartments))
+      ), call = call)
+    }
+    compartment <- s$compartments
+  } else if (!compartment %in% s$compartments) {
+    abort_input(sprintf("`compartment` = %s is not in `x`, whose compartments are %s.",
+                        quote_items(compartment), format_items(quote_items(s$compartments))),
+                call = call)
+  }
+  keep <- x$data$substance == substance & x$data$compartment == compartment
+  x$data <- x$data[keep, , drop = FALSE]
+  rownames(x$data) <- NULL
+  # The units are named by compartment, unless `x` was already selected
+  x$settings$unit <- if (is.null(s$unit)) NULL else
+    if (is.null(names(s$unit))) s$unit[[1L]] else unname(s$unit[[compartment]])
+  x$settings$substance <- substance
+  x$settings$compartment <- compartment
+  x
+}
+
+# Units by compartment: NULL, one for all, or one per compartment.
+exposure_units <- function(unit, compartments, compartment_col, call = sys.call(-1)) {
+  if (is.null(unit)) return(NULL)
+  if (!is.character(unit) || length(unit) == 0L || anyNA(unit) || any(!nzchar(unit))) {
+    abort_input(paste(
+      "`unit` must be NULL, one unit for all the compartments or one per",
+      "compartment, named by compartment, for example",
+      "c(water = \"\u00b5g/L\", sediment = \"\u00b5g/kg dw\")."
+    ), call = call)
+  }
+  if (is.null(names(unit))) {
+    if (length(unit) != 1L) {
+      abort_input(paste(
+        "`unit` has more than one unit: name them by compartment, for example",
+        "c(water = \"\u00b5g/L\", sediment = \"\u00b5g/kg dw\")."
+      ), call = call)
+    }
+    return(stats::setNames(rep(unit, length(compartments)), compartments))
+  }
+  lacking <- setdiff(compartments, names(unit))
+  if (length(lacking) > 0L) {
+    abort_input(sprintf("`unit` has no unit for the compartments %s%s.",
+                        format_items(quote_items(lacking)),
+                        if (is.null(compartment_col)) "" else
+                          sprintf(" of column '%s'", compartment_col)), call = call)
+  }
+  unit[compartments]
+}
+
+# Marks and limits of the values below a limit; errors for marks without the
+# limit that their treatment needs.
+exposure_limits <- function(data, limit_col, lod_col, loq_col, below_limit, cols,
+                            call = sys.call(-1)) {
+  n <- nrow(data)
+  limit <- rep(NA_character_, n)
+  if (!is.null(limit_col)) {
+    lm <- data[[limit_col]]
+    if (is.factor(lm)) lm <- as.character(lm)
+    if (!is.character(lm) && !all(is.na(lm))) {
+      abort_input(sprintf("Column '%s' must hold \"<LOD\", \"<LOQ\" or NA, not %s.",
+                          limit_col, class(lm)[1L]), call = call)
+    }
+    lm <- trimws(as.character(lm))
+    lm[!is.na(lm) & !nzchar(lm)] <- NA_character_
+    bad <- which(!is.na(lm) & !lm %in% c("<LOD", "<LOQ"))
+    if (length(bad) > 0L) {
+      abort_input(sprintf(
+        "Column '%s' must hold \"<LOD\", \"<LOQ\" or NA; it has %s in %s.",
+        limit_col, format_items(quote_items(unique(lm[bad]))), format_rows(bad)
+      ), call = call)
+    }
+    limit <- lm
+  }
+  limit_value <- function(col, what) {
+    if (is.null(col)) return(rep(NA_real_, n))
+    check_numeric_column(data, col, lower = 0, allow_na = TRUE, call = call)
+    as.numeric(data[[col]])
+  }
+  lod <- limit_value(lod_col, "LOD")
+  loq <- limit_value(loq_col, "LOQ")
+  marked <- !is.na(limit)
+  if (any(marked) && is.null(below_limit)) {
+    abort_input(sprintf(
+      paste(
+        "Column '%s' marks %d values below a limit: choose how to treat them",
+        "with `below_limit` (\"focus\", \"half\", \"limit\", \"zero\", \"omit\" or",
+        "\"censored\")."
+      ),
+      limit_col, sum(marked)
+    ), call = call)
+  }
+  if (any(marked) && !below_limit %in% c("omit")) {
+    need_lod <- which(limit %in% "<LOD" & is.na(lod))
+    if (length(need_lod) > 0L) {
+      abort_input(sprintf(
+        "Values marked \"<LOD\" need the limit of detection (`lod_col`), which is missing in %s.",
+        format_rows(need_lod)
+      ), call = call)
+    }
+    need_loq <- which(limit %in% "<LOQ" & is.na(loq))
+    if (length(need_loq) > 0L) {
+      abort_input(sprintf(
+        paste(
+          "Values marked \"<LOQ\" need the limit of quantification (`loq_col`),",
+          "which is missing in %s."
+        ),
+        format_rows(need_loq)
+      ), call = call)
+    }
+    if (below_limit == "focus") {
+      need_both <- which(limit %in% "<LOQ" & is.na(data[[cols[["value_col"]]]]) & is.na(lod))
+      if (length(need_both) > 0L) {
+        abort_input(sprintf(
+          paste(
+            "With below_limit = \"focus\", values marked \"<LOQ\" without a measured",
+            "value take (LOQ + LOD) / 2 and need the limit of detection",
+            "(`lod_col`), which is missing in %s."
+          ),
+          format_rows(need_both)
+        ), call = call)
+      }
+    }
+  }
+  list(limit = limit, lod = lod, loq = loq)
+}
+
+# Replicate identifiers when the replicates have no identity: the k-th value
+# of each treatment, time, timing, substance and compartment is replicate k,
+# taken to come from the same vessel as replicate k of the other substances
+# and compartments.
+replicate_ids <- function(treatment, time, timing, substance, compartment) {
+  tm <- if (is.null(timing)) rep("", length(time)) else as.character(timing)
+  tm[is.na(tm)] <- ""
+  key <- paste(treatment, format_time_key(time), tm, substance, compartment, sep = "\u001f")
+  k <- stats::ave(seq_along(key), key, FUN = seq_along)
+  suffix <- ifelse(nzchar(tm), paste0(" ", tm), "")
+  paste0(treatment, " t", format(time, trim = TRUE, drop0trailing = TRUE), suffix, " #", k)
+}
+
+# Values below a limit, treated as `rule` says (see meso_exposure()).
+apply_below_limit <- function(d, rule, by_mesocosm) {
+  marked <- !is.na(d$limit)
+  if (!any(marked)) return(d)
+  lod <- d$limit %in% "<LOD"
+  loq <- d$limit %in% "<LOQ"
+  new <- d$value
+  if (rule == "focus") {
+    measured_loq <- loq & !is.na(d$reported)
+    new[loq & !measured_loq] <- (d$loq[loq & !measured_loq] + d$lod[loq & !measured_loq]) / 2
+    new[loq & measured_loq] <- d$reported[loq & measured_loq]
+    new[lod] <- d$lod[lod] / 2
+    status <- ifelse(marked, "substituted", d$value_status)
+    status[loq & measured_loq] <- ifelse(d$reported[loq & measured_loq] == 0, "zero",
+                                         "measured")
+    omit <- focus_omitted(d, by_mesocosm)
+    new[omit] <- NA_real_
+    status[omit] <- "omitted"
+  } else if (rule %in% c("half", "limit", "zero")) {
+    lim <- ifelse(lod, d$lod, d$loq)
+    new[marked] <- switch(rule, half = lim[marked] / 2, limit = lim[marked], zero = 0)
+    status <- ifelse(marked, "substituted", d$value_status)
+  } else {
+    new[marked] <- NA_real_
+    status <- ifelse(marked, if (rule == "omit") "omitted" else "censored", d$value_status)
+  }
+  d$value <- new
+  d$value_status <- status
+  d
+}
+
+# Samples left out by the FOCUS rule: those after the first non-detect (below
+# the LOD) of each series that is not followed by a value quantified at or
+# above the LOQ.
+focus_omitted <- function(d, by_mesocosm) {
+  series <- if (by_mesocosm) {
+    paste(d$mesocosm, d$substance, d$compartment, sep = "\u001f")
+  } else {
+    paste(d$treatment, d$substance, d$compartment, sep = "\u001f")
+  }
+  omit <- rep(FALSE, nrow(d))
+  for (s in unique(series)) {
+    i <- which(series == s & d$period > 0L)
+    if (length(i) == 0L) next
+    times <- sort(unique(d$time[i]))
+    nd <- vapply(times, function(t) {
+      j <- i[d$time[i] == t]
+      all(d$limit[j] %in% "<LOD")
+    }, logical(1))
+    quant <- vapply(times, function(t) {
+      j <- i[d$time[i] == t]
+      any(is.na(d$limit[j]) & !is.na(d$reported[j]) & d$reported[j] > 0)
+    }, logical(1))
+    first <- which(nd & !vapply(seq_along(times), function(m) any(quant[-seq_len(m)]),
+                                logical(1)))
+    if (length(first) == 0L) next
+    cut <- times[min(first)]
+    omit[i[d$time[i] > cut]] <- TRUE
+  }
+  omit
 }
 
 # Schedule of applications: one row per treatment and application, with its
@@ -344,7 +726,7 @@ exposure_schedule <- function(applications, design, treatments, control, cols,
       format_rows(dup)
     ), call = call)
   }
-  if (any(out$treatment == control & !is.na(out$nominal) & out$nominal > 0)) {
+  if (any(is_control(out$treatment, control) & !is.na(out$nominal) & out$nominal > 0)) {
     abort_input(sprintf(
       paste(
         "The control (%s) cannot receive the substance: its nominal",
@@ -353,7 +735,7 @@ exposure_schedule <- function(applications, design, treatments, control, cols,
       quote_items(control)
     ), call = call)
   }
-  none <- setdiff(treatments[-1L], out$treatment)
+  none <- setdiff(treatments[!is_control(treatments, control)], out$treatment)
   if (length(none) > 0L) {
     abort_input(sprintf(
       paste(
@@ -391,16 +773,41 @@ print.meso_exposure <- function(x, ...) {
   g <- x$diagnostics
   sch <- x$applications
   cat("<meso_exposure>\n")
-  cat(sprintf("%d mesocosms, %d samples: %d measured, %d zero, %d missing\n",
-              nrow(x$design), nrow(d), g$n_measured, g$n_zero, g$n_missing))
+  counts <- c(measured = g$n_measured, zero = g$n_zero, missing = g$n_missing,
+              substituted = g$n_substituted, omitted = g$n_omitted, censored = g$n_censored)
+  counts <- counts[counts > 0L | names(counts) %in% c("measured", "zero", "missing")]
+  single <- length(s$substances) == 1L && length(s$compartments) == 1L
+  cat(sprintf("%d %s, %d %s: %s\n", nrow(x$design),
+              if (isTRUE(s$mesocosm_identity)) "mesocosms" else "replicate samples",
+              nrow(d), if (single) "samples" else "values",
+              paste(counts, names(counts), collapse = ", ")))
+  if (length(s$substances) > 1L || length(s$compartments) > 1L) {
+    sub <- s$substances
+    sub[1L] <- paste(sub[1L], "[parent]")
+    cat("Substances: ", paste(sub, collapse = ", "), "\n", sep = "")
+    cat("Compartments: ", paste(s$compartments, collapse = ", "), "\n", sep = "")
+  }
+  if (!is.null(s$below_limit)) {
+    cat(sprintf("Values below a limit: %s\n", switch(s$below_limit,
+      focus = "FOCUS rules (LOD/2, (LOQ + LOD)/2, omitted after the first non-detect)",
+      half = "half the limit", limit = "the limit", zero = "zero", omit = "omitted",
+      censored = "censored")))
+  }
   conc <- x$design$concentration[match(s$treatments, x$design$treatment)]
   trt <- s$treatments
   if (s$has_concentration && any(trt != format_conc(conc))) {
     trt <- paste0(trt, " (", format_conc(conc), ")")
   }
-  trt[1L] <- paste(trt[1L], "[control]")
-  cat("Treatments: ", paste(trt, collapse = ", "),
-      if (is.null(s$unit)) "" else paste0("; unit ", s$unit), "\n", sep = "")
+  if (isTRUE(s$has_control)) trt[1L] <- paste(trt[1L], "[control]")
+  units <- unique(s$unit)
+  unit_text <- if (is.null(s$unit)) {
+    ""
+  } else if (length(units) == 1L) {
+    paste0("; unit ", units)
+  } else {
+    paste0("; units ", paste(names(s$unit), s$unit, sep = " ", collapse = ", "))
+  }
+  cat("Treatments: ", paste(trt, collapse = ", "), unit_text, "\n", sep = "")
   times <- sort(unique(d$time))
   both <- vapply(times, function(t) {
     all(c("before", "after") %in% d$timing[d$time == t])
@@ -459,6 +866,9 @@ as.data.frame.meso_exposure <- function(x, ...) {
 #'   ...), or `NULL` (default) for all of them. A treatment with fewer
 #'   applications has no rows for the periods it lacks.
 #' @param level Confidence level of the intervals (default 0.95).
+#' @param substance,compartment The substance and the compartment of `x` to
+#'   use (defaults: the applied substance, and the only compartment; required
+#'   when `x` has several).
 #'
 #' @details
 #' After application \eqn{p}, made at time \eqn{t_p}, the concentration
@@ -555,15 +965,17 @@ as.data.frame.meso_exposure <- function(x, ...) {
 #' # Untransformed concentrations, as recommended by FOCUS (2014)
 #' fit_dissipation(e, method = "nonlinear")
 fit_dissipation <- function(x, method = "log_linear", by = "treatment", k_by = "period",
-                            periods = NULL, level = 0.95) {
+                            periods = NULL, level = 0.95, substance = NULL,
+                            compartment = NULL) {
   check_meso_exposure(x)
+  x <- select_exposure(x, substance, compartment)
   check_choice(method, c("log_linear", "nonlinear"))
   check_choice(by, c("treatment", "mesocosm"))
   check_choice(k_by, c("period", "series"))
   check_number(level, lower = 0, upper = 1, include_lower = FALSE, include_upper = FALSE)
   s <- x$settings
   sch <- x$applications
-  m <- max(table(sch$treatment[sch$treatment != s$control]))
+  m <- max(table(sch$treatment[!is_control(sch$treatment, s$control)]))
   if (is.null(periods)) {
     periods <- seq_len(m)
   } else {
@@ -582,8 +994,8 @@ fit_dissipation <- function(x, method = "log_linear", by = "treatment", k_by = "
   }
 
   d <- x$data
-  d <- d[d$treatment != s$control & d$period %in% periods, , drop = FALSE]
-  used <- d$value_status == "measured"
+  d <- d[!is_control(d$treatment, s$control) & d$period %in% periods, , drop = FALSE]
+  used <- d$value_status %in% c("measured", "substituted") & !is.na(d$value) & d$value > 0
   excluded <- d[!used, c("treatment", "mesocosm", "time", "timing", "period", "value_status"),
                 drop = FALSE]
   rownames(excluded) <- NULL
@@ -634,14 +1046,17 @@ fit_dissipation <- function(x, method = "log_linear", by = "treatment", k_by = "
   settings <- list(
     method = method, by = by, k_by = k_by, periods = periods, level = level,
     interval = "confidence (Wald, t distribution)", uncertainty = "parameter",
-    control = s$control, treatments = s$treatments, design = x$design,
-    has_concentration = s$has_concentration, applications = sch,
-    unit = s$unit, time_unit = s$time_unit
+    control = s$control, has_control = s$has_control, treatments = s$treatments,
+    design = x$design, has_concentration = s$has_concentration, applications = sch,
+    unit = s$unit, time_unit = s$time_unit, substance = s$substance,
+    compartment = s$compartment
   )
   diagnostics <- list(
     excluded = excluded,
-    n_zero = sum(excluded$value_status == "zero"),
-    n_missing = sum(excluded$value_status == "missing")
+    n_zero = sum(excluded$value_status %in% c("zero", "substituted")),
+    n_missing = sum(excluded$value_status == "missing"),
+    n_omitted = sum(excluded$value_status == "omitted"),
+    n_censored = sum(excluded$value_status == "censored")
   )
   structure(list(estimates = est, fitted = fitted, settings = settings,
                  diagnostics = diagnostics),
@@ -652,7 +1067,7 @@ fit_dissipation <- function(x, method = "log_linear", by = "treatment", k_by = "
 # order of the treatments.
 exposure_groups <- function(x, by) {
   s <- x$settings
-  des <- x$design[x$design$treatment != s$control, , drop = FALSE]
+  des <- x$design[!is_control(x$design$treatment, s$control), , drop = FALSE]
   des <- des[order(match(des$treatment, s$treatments), des$mesocosm, method = "radix"), ,
              drop = FALSE]
   if (by == "treatment") {
@@ -775,7 +1190,7 @@ exposure_labels <- function(levels_trt, conc, control, unit, labels = NULL,
     return(lab)
   }
   if (!all(is.na(conc))) {
-    named <- levels_trt != control & levels_trt != format_conc(conc)
+    named <- !is_control(levels_trt, control) & levels_trt != format_conc(conc)
     lab[named] <- paste0(levels_trt[named], " (", lab[named], ")")
   }
   lab
@@ -798,11 +1213,13 @@ check_meso_dissipation <- function(x, arg = arg_name(substitute(x)), call = sys.
 check_same_exposure <- function(fit, x, call = sys.call(-1)) {
   same <- identical(fit$settings$applications, x$applications) &&
     identical(fit$settings$treatments, x$settings$treatments) &&
-    identical(fit$settings$design, x$design)
+    identical(fit$settings$design, x$design) &&
+    identical(fit$settings$substance, x$settings$substance) &&
+    identical(fit$settings$compartment, x$settings$compartment)
   if (!same) {
     abort_input(paste(
-      "`fit` does not come from `x`: its mesocosms, treatments or applications",
-      "differ. Fit it with fit_dissipation(x)."
+      "`fit` does not come from `x`: its mesocosms, treatments, applications,",
+      "substance or compartment differ. Fit it with fit_dissipation(x)."
     ), call = call)
   }
   invisible(fit)
@@ -953,13 +1370,20 @@ predict.meso_dissipation <- function(object, times = NULL, n = 101, ...) {
 #' @param method `"trapezoid"` (default): linear interpolation between the
 #'   measured concentrations; `"model"`: exact integral of the fitted curves of
 #'   `fit`.
-#' @param fit With `method = "model"`, the result of `fit_dissipation(x)`.
+#' @param fit With `method = "model"`, the result of `fit_dissipation(x)`, or
+#'   of [fit_kinetics()] for the same substance (the applied one, or the
+#'   metabolite of an SFO-SFO fit) and compartment.
 #' @param start Start of the windows: `NULL` (default) for the first
 #'   application of each treatment, or a time, the same for all the
 #'   treatments.
 #' @param by `"treatment"` (TWA of the mean concentration of each treatment)
 #'   or `"mesocosm"` (TWA of each mesocosm). Defaults to `"treatment"` with
 #'   `method = "trapezoid"` and to the `by` of `fit` with `method = "model"`.
+#' @param substance,compartment The substance and the compartment of `x` to
+#'   use (defaults: the applied substance, and the only compartment; required
+#'   when `x` has several).
+#' @param model With a [fit_kinetics()] fit of several models, the model to
+#'   integrate.
 #'
 #' @details
 #' The TWA over the window \eqn{[a, b]}, with \eqn{b = a + w}, is
@@ -983,7 +1407,11 @@ predict.meso_dissipation <- function(object, times = NULL, n = 101, ...) {
 #'   \left(e^{-k (u - t_p)} - e^{-k (v - t_p)}\right).}{
 #'   integral from u to v of C(t) dt = (C0p / k) (exp(-k (u - tp)) - exp(-k (v - tp))).}
 #' Windows that end after the last measured value use the curve beyond the
-#' data and are marked `"extrapolated"`.
+#' data and are marked `"extrapolated"`. With a [fit_kinetics()] fit, the
+#' curves of the chosen model are integrated numerically
+#' ([stats::integrate()]), period by period; for a metabolite of an SFO-SFO
+#' fit, its curve, so that its TWA uses the same windows as that of the
+#' applied substance.
 #'
 #' When the concentration declines exponentially, the straight line between
 #' two samples lies above the curve, so the trapezoidal rule tends to give
@@ -1019,8 +1447,10 @@ predict.meso_dissipation <- function(object, times = NULL, n = 101, ...) {
 #' calc_twa(e, windows = c(7, 14, 21, 56))
 #' calc_twa(e, windows = c(7, 14, 21, 56), method = "model",
 #'          fit = fit_dissipation(e))
-calc_twa <- function(x, windows, method = "trapezoid", fit = NULL, start = NULL, by = NULL) {
+calc_twa <- function(x, windows, method = "trapezoid", fit = NULL, start = NULL, by = NULL,
+                     substance = NULL, compartment = NULL, model = NULL) {
   check_meso_exposure(x)
+  x <- select_exposure(x, substance, compartment)
   if (missing(windows)) {
     abort_input(paste(
       "`windows` is missing: give the lengths of the time windows, for example",
@@ -1042,13 +1472,17 @@ calc_twa <- function(x, windows, method = "trapezoid", fit = NULL, start = NULL,
         "fit_dissipation(); give fit = fit_dissipation(x)."
       ))
     }
-    check_meso_dissipation(fit)
-    check_same_exposure(fit, x)
+    if (inherits(fit, "meso_kinetics")) {
+      model <- kinetic_fit_for_twa(fit, x, model)
+    } else {
+      check_meso_dissipation(fit)
+      check_same_exposure(fit, x)
+    }
     if (is.null(by)) by <- fit$settings$by
     check_choice(by, c("treatment", "mesocosm"))
     if (by != fit$settings$by) {
       abort_input(sprintf(
-        "`by` is \"%s\" but `fit` has one fit per %s; fit it with fit_dissipation(x, by = \"%s\").",
+        "`by` is \"%s\" but `fit` has one fit per %s; fit it again with by = \"%s\".",
         by, fit$settings$by, by
       ))
     }
@@ -1060,7 +1494,7 @@ calc_twa <- function(x, windows, method = "trapezoid", fit = NULL, start = NULL,
 
   groups <- exposure_groups(x, by)
   gkey <- if (by == "treatment") "treatment" else "mesocosm"
-  d <- x$data[x$data$treatment != s$control, , drop = FALSE]
+  d <- x$data[!is_control(x$data$treatment, s$control), , drop = FALSE]
   rows <- vector("list", nrow(groups))
   for (i in seq_len(nrow(groups))) {
     dg <- d[d[[gkey]] == groups[[gkey]][i], , drop = FALSE]
@@ -1071,6 +1505,8 @@ calc_twa <- function(x, windows, method = "trapezoid", fit = NULL, start = NULL,
       b <- a + w
       r <- if (method == "trapezoid") {
         twa_trapezoid(occ, a, b)
+      } else if (inherits(fit, "meso_kinetics")) {
+        twa_kinetic(fit, model, groups[[gkey]][i], gkey, x$settings$substance, occ, apps, a, b)
       } else {
         est_g <- fit$estimates[fit$estimates[[gkey]] == groups[[gkey]][i], , drop = FALSE]
         twa_model(est_g, occ, apps, a, b)
@@ -1175,6 +1611,83 @@ sfo_integral <- function(c0, k, s1, s2) {
   c0 * exp(-k * s1) * -expm1(-k * (s2 - s1)) / k
 }
 
+# A fit_kinetics() fit of the same experiment, substance and compartment as
+# `x`, and its model for the TWA.
+kinetic_fit_for_twa <- function(fit, x, model, call = sys.call(-1)) {
+  fs <- fit$settings
+  same <- identical(fs$applications, x$applications) &&
+    identical(fs$treatments, x$settings$treatments) && identical(fs$design, x$design)
+  if (!same) {
+    abort_input(paste(
+      "`fit` does not come from `x`: its mesocosms, treatments or applications differ."
+    ), call = call)
+  }
+  subs <- c(fs$substance, fs$metabolite)
+  if (!x$settings$substance %in% subs || length(fs$compartment) != 1L ||
+      fs$compartment != x$settings$compartment) {
+    abort_input(sprintf(
+      "`fit` describes %s in %s, not %s in %s.",
+      format_items(quote_items(subs)), paste(fs$compartment, collapse = " + "),
+      quote_items(x$settings$substance), x$settings$compartment
+    ), call = call)
+  }
+  models <- fs$models
+  if (is.null(model)) {
+    if (length(models) > 1L) {
+      abort_input(sprintf(
+        "`fit` has %d models (%s): choose one with `model`.",
+        length(models), format_items(quote_items(models))
+      ), call = call)
+    }
+    model <- models
+  }
+  check_choice(model, models, call = call)
+  model
+}
+
+# TWA from the curves of a fit_kinetics() fit, integrated numerically.
+twa_kinetic <- function(fit, model, group, gkey, substance, occ, apps, a, b) {
+  fail <- function(reason) list(twa = NA_real_, status = "not_estimable", reason = reason)
+  if (a < apps[1L]) {
+    return(fail(sprintf("the fitted curves start at the first application (time %s)",
+                        format(apps[1L]))))
+  }
+  par <- fit$parameters
+  par <- par[par[[gkey]] == group & par$model == model, , drop = FALSE]
+  is_met <- !is.null(fit$settings$metabolite) && substance == fit$settings$metabolite
+  m <- length(apps)
+  area <- 0
+  for (p in seq_len(m)) {
+    lo <- apps[p]
+    hi <- if (p < m) apps[p + 1L] else Inf
+    u <- max(a, lo)
+    v <- min(b, hi)
+    if (v <= u) next
+    z <- par[par$period == p, , drop = FALSE]
+    if (nrow(z) == 0L || anyNA(z$estimate)) {
+      return(fail(sprintf("period %d was not fitted", p)))
+    }
+    est <- as.list(stats::setNames(z$estimate, z$parameter))
+    curve <- if (model == "SFO-SFO") {
+      function(el) {
+        cv <- sfo_sfo_curves(el, est$m0, est$k, est$ff, est$k_met)
+        if (is_met) cv$metabolite else cv$parent
+      }
+    } else {
+      spec <- kinetic_model(model)
+      function(el) spec$f(el, est)
+    }
+    area <- area + stats::integrate(curve, u - lo, v - lo, rel.tol = 1e-10)$value
+  }
+  measured <- occ$profile$time[!is.na(occ$profile$value) & occ$profile$period > 0L]
+  if (length(measured) > 0L && b > max(measured)) {
+    return(list(twa = area / (b - a), status = "extrapolated",
+                reason = sprintf("the window ends after the last measured value (time %s)",
+                                 format(max(measured)))))
+  }
+  list(twa = area / (b - a), status = "ok", reason = NA_character_)
+}
+
 twa_model <- function(est_g, occ, apps, a, b) {
   fail <- function(reason) list(twa = NA_real_, status = "not_estimable", reason = reason)
   if (a < apps[1L]) {
@@ -1219,6 +1732,9 @@ twa_model <- function(est_g, occ, apps, a, b) {
 #'   to count as taken right after it (or right before it). The default, 0,
 #'   takes only the samples taken at the application time; with times in
 #'   days, `lag = 1/24` also takes those taken up to one hour later.
+#' @param substance,compartment The substance and the compartment of `x` to
+#'   use (defaults: the applied substance, and the only compartment; required
+#'   when `x` has several).
 #'
 #' @details
 #' For application \eqn{p}, with nominal concentration \eqn{N_p}
@@ -1258,15 +1774,17 @@ twa_model <- function(est_g, occ, apps, a, b) {
 #'                    unit = "µg/L")
 #' compare_nominal(e)[c("treatment", "application", "after", "pct_nominal",
 #'                      "pct_added", "status")]
-compare_nominal <- function(x, by = "treatment", lag = 0) {
+compare_nominal <- function(x, by = "treatment", lag = 0, substance = NULL,
+                            compartment = NULL) {
   check_meso_exposure(x)
+  x <- select_exposure(x, substance, compartment)
   check_choice(by, c("treatment", "mesocosm"))
   check_number(lag, lower = 0)
   s <- x$settings
   sch <- x$applications
   groups <- exposure_groups(x, by)
   gkey <- if (by == "treatment") "treatment" else "mesocosm"
-  d <- x$data[x$data$treatment != s$control & !is.na(x$data$value), , drop = FALSE]
+  d <- x$data[!is_control(x$data$treatment, s$control) & !is.na(x$data$value), , drop = FALSE]
   rows <- list()
   for (i in seq_len(nrow(groups))) {
     dg <- d[d[[gkey]] == groups[[gkey]][i], , drop = FALSE]
@@ -1346,6 +1864,9 @@ compare_nominal <- function(x, by = "treatment", lag = 0) {
 #'   control first, optionally named by treatment.
 #' @param xlab Label of the time axis (default `"Time"`).
 #' @param palette Colour map, as in [plot_prc()].
+#' @param substance,compartment The substance and the compartment of `x` to
+#'   use (defaults: the applied substance, and the only compartment; required
+#'   when `x` has several).
 #'
 #' @return A 'ggplot2' object.
 #' @seealso [meso_exposure()], [fit_dissipation()], [calc_twa()].
@@ -1363,8 +1884,10 @@ compare_nominal <- function(x, by = "treatment", lag = 0) {
 plot_exposure <- function(x, fit = NULL, show = "mean_sd", scale = "linear",
                           show_control = FALSE, show_nominal = TRUE, colours = NULL,
                           labels = NULL, xlab = "Time",
-                          palette = getOption("cosmet.palette", "viridis")) {
+                          palette = getOption("cosmet.palette", "viridis"),
+                          substance = NULL, compartment = NULL) {
   check_meso_exposure(x)
+  x <- select_exposure(x, substance, compartment)
   check_installed(c("ggplot2", "viridisLite"), "plot the exposure")
   check_choice(show, c("mean_sd", "replicates", "both"))
   check_choice(scale, c("linear", "log"))
@@ -1379,9 +1902,9 @@ plot_exposure <- function(x, fit = NULL, show = "mean_sd", scale = "linear",
   s <- x$settings
   lev <- s$treatments
   conc <- x$design$concentration[match(lev, x$design$treatment)]
-  col <- treatment_colours(lev, colours, palette = palette)
+  col <- treatment_colours(lev, colours, palette = palette, control = isTRUE(s$has_control))
   lab <- exposure_labels(lev, conc, s$control, s$unit, labels)
-  shown <- if (show_control) lev else lev[-1L]
+  shown <- if (show_control || !isTRUE(s$has_control)) lev else lev[-1L]
   panel <- function(trt) factor(lab[trt], levels = unique(lab[shown]))
 
   d <- x$data[x$data$treatment %in% shown & !is.na(x$data$value), , drop = FALSE]

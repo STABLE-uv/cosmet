@@ -14,7 +14,9 @@ plot_exposure(
   colours = NULL,
   labels = NULL,
   xlab = "Time",
-  palette = getOption("cosmet.palette", "viridis")
+  palette = getOption("cosmet.palette", "viridis"),
+  substance = NULL,
+  compartment = NULL
 )
 }
 \arguments{
@@ -47,6 +49,10 @@ control first, optionally named by treatment.}
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
 
 \item{palette}{Colour map, as in \code{\link[=plot_prc]{plot_prc()}}.}
+
+\item{substance, compartment}{The substance and the compartment of \code{x} to
+use (defaults: the applied substance, and the only compartment; required
+when \code{x} has several).}
 }
 \value{
 A 'ggplot2' object.

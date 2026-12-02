@@ -1,0 +1,367 @@
+---
+title: "Exposure over time: from a water-sediment study to a mesocosm"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Exposure over time: from a water-sediment study to a mesocosm}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 4.5)
+has_plots <- requireNamespace("ggplot2", quietly = TRUE) &&
+  requireNamespace("viridisLite", quietly = TRUE)
+has_mkin <- requireNamespace("mkin", quietly = TRUE)
+```
+
+A pesticide that reaches a pond or a ditch does not stay where it lands: it
+degrades in the water and in the sediment, moves between them and forms
+transformation products. Two kinds of studies describe this. In the
+laboratory, water-sediment studies (OECD Test Guideline 308) follow a
+radiolabelled substance and its metabolites in the water and in the sediment
+for up to 100 days, as percentages of the applied radioactivity. In
+mesocosms, the concentrations measured in the water describe the exposure of
+the organisms during the experiment. This vignette goes from the first to the
+second: the kinetic evaluation of a water-sediment study following the FOCUS
+guidance on degradation kinetics (FOCUS 2014), and the expression of the
+effects found in a mesocosm in the metrics of its measured exposure.
+
+```{r}
+library(cosmet)
+```
+
+## A water-sediment study
+
+`water_sediment` is a simulated study of two systems, a river and a pond,
+with two vessels per system sampled (and destroyed) at each of nine times
+from 0 to 100 days. Each vessel gives the parent and its metabolite M1 in the
+water and in the sediment, in percent of the applied radioactivity. Values
+below the limit of detection (LOD, 0.3 %) or of quantification (LOQ, 1 %) are
+`NA`, with `"<LOD"` or `"<LOQ"` in the column `limit`. Being simulated, the
+true rates are known (see `?water_sediment`), which lets us check what the
+fits recover.
+
+```{r}
+head(water_sediment)
+```
+
+### Values below the limits
+
+`meso_exposure()` reads the data as for a mesocosm: here there is a single
+treatment, no control (`control = NULL`, `treatment_col = NULL`), and the
+vessels play the role of the mesocosms. The columns `substance` and
+`compartment` keep the parent and M1, and the water and the sediment, apart.
+
+How the values below a limit are treated is a decision that changes the
+results, so `below_limit` has no default when some values are marked. The
+options are the rules of FOCUS (2014, section 6.1.4; `"focus"`): half the LOD
+for a non-detect, the measured value or (LOQ + LOD) / 2 between the LOD and
+the LOQ, and the samples after the first non-detect of a series left out
+unless a later one is quantified; or a fixed substitution (`"half"` the
+limit, the `"limit"` itself or `"zero"`); or leaving them out (`"omit"`); or
+treating them as censored (`"censored"`), so that the fits use only the
+information that they lie below the limit.
+
+```{r}
+ws_river <- subset(water_sediment, system == "river")
+table(ws_river$limit, ws_river$substance, useNA = "ifany")
+ws <- meso_exposure(ws_river, control = NULL, applications = 0,
+                    mesocosm_col = "vessel", time_col = "day", treatment_col = NULL,
+                    substance_col = "substance", compartment_col = "compartment",
+                    parent = "parent", unit = "% applied", limit_col = "limit",
+                    lod_col = "lod", loq_col = "loq", below_limit = "focus")
+ws
+```
+
+In this study the marked values are few: early samples of M1, while it
+forms, and the parent in the water at day 100. Their treatment changes the
+fitted formation of M1 a little, and leaving them out changes it most,
+because it removes the low values of the formation phase:
+
+```{r}
+rules <- c("focus", "half", "zero", "omit", "censored")
+m1 <- lapply(rules, function(rule) {
+  e <- meso_exposure(ws_river, control = NULL, applications = 0,
+                     mesocosm_col = "vessel", time_col = "day", treatment_col = NULL,
+                     substance_col = "substance", compartment_col = "compartment",
+                     parent = "parent", unit = "% applied", limit_col = "limit",
+                     lod_col = "lod", loq_col = "loq", below_limit = rule)
+  k <- fit_kinetics(e, models = "SFO", metabolite = "M1",
+                    compartment = c("water", "sediment"))
+  k$metabolites[c("ff", "dt50", "chi2_err")]
+})
+cbind(below_limit = rules, do.call(rbind, m1))
+```
+
+### The mass balance
+
+With values in percent of the applied amount, `plot_mass_balance()` stacks
+the mean amounts of each substance in each compartment at each sampling time;
+the line is their sum. Here the sum falls with time because the
+radioactivity that becomes other products, carbon dioxide or bound residues
+is not in the data, as it would be in a complete study.
+
+```{r, eval = has_plots, fig.height = 4}
+plot_mass_balance(ws, xlab = "Day")
+```
+
+## Level P-I: one compartment at a time
+
+FOCUS (2014, chapter 10) evaluates water-sediment studies in levels. At
+Level P-I, the parent is fitted in the whole system (water plus sediment),
+which gives its degradation, and in the water column, which gives its
+dissipation from the water. `fit_kinetics()` fits the parent models of FOCUS:
+single first-order (SFO), first-order multi-compartment (FOMC), double
+first-order in parallel (DFOP) and hockey-stick (HS). Giving two compartments
+adds them up per vessel.
+
+```{r}
+sys <- fit_kinetics(ws, models = c("SFO", "FOMC", "DFOP"),
+                    compartment = c("water", "sediment"))
+sys
+```
+
+FOCUS judges a fit by the chi-square error, the smallest measurement error
+(in percent of the mean observation) that would make the deviations
+acceptable at the 5 % level; below 15 % is the usual guidance for the parent
+(FOCUS 2014, section 7.1.2.1). It also asks for a visual check of the fit
+and of its residuals, and for rate constants significantly above zero
+(one-sided t-test).
+
+```{r, eval = has_plots, fig.height = 3.5}
+plot_kinetics(sys, xlab = "Day")
+plot_kinetics(sys, show = "residuals", xlab = "Day")
+```
+
+All three models pass the chi-square criterion, but the residuals of SFO
+show a pattern: it overestimates the values around day 14 and underestimates
+the later ones, because the decline slows down with time. The whole system is
+made of two compartments with different degradation rates, so its decline is
+bi-phasic. DFOP describes it best, with both rate constants above zero
+(p = `r signif(sys$endpoints$t_test_p[sys$endpoints$model == "DFOP"], 2)`).
+For modelling, FOCUS then uses the half-life of an SFO decline with the same
+DT90 (DT90 / 3.32, `DT50 for modelling`), or that of the slow phase
+(`dt50_k2`; FOCUS 2014, section 7.1.2.1).
+
+The water column alone gives a much shorter DT50, because the parent leaves
+the water both by degradation and by moving into the sediment. This
+dissipation DT50 describes the exposure of organisms in the water, not the
+degradation of the substance:
+
+```{r}
+water <- fit_kinetics(ws, models = "SFO", compartment = "water")
+water$endpoints[c("model", "dt50", "dt50_lower", "dt50_upper", "chi2_err")]
+```
+
+## Level P-II: degradation in the water and in the sediment
+
+To separate degradation from transfer, Level P-II fits the parent in the
+water and in the sediment at once with a two-compartment model: first-order
+degradation in each compartment and first-order transfer between them (FOCUS
+2014, Box 10-2). `fit_water_sediment()` solves it analytically.
+
+```{r}
+p2 <- fit_water_sediment(ws)
+p2
+```
+
+The degradation half-lives (DegT50) are close to the true values of the
+simulation, 11.6 days in the water and 34.7 in the sediment. The fit also
+gives the DT50 of the whole system and of the disappearance from the water,
+and the largest amount in the sediment, which matters for organisms that live
+in it. FOCUS (2014, section 10.3) accepts the DegT50 when both degradation
+rates differ from zero (t-test, p < 0.10 in water-sediment studies) and, for
+the sediment, when the back transfer to the water does too: here it does,
+but only just (p = `r round(p2$endpoints$p_back_transfer, 3)`). The
+correlation between the estimates of the rates tells how well the data
+separate degradation from transfer; values close to 1 mean that they do not.
+
+```{r, eval = has_plots, fig.height = 3.5}
+plot_kinetics(p2, xlab = "Day")
+```
+
+## Metabolites
+
+With `metabolite`, `fit_kinetics()` fits the parent and one metabolite
+together (SFO-SFO): the parent degrades with rate \(k_P\), a fraction
+\(f\!f\) of what degrades forms the metabolite, and the metabolite degrades
+with rate \(k_M\). The fit gives the formation fraction, the DT50 of the
+metabolite and the time and size of its largest amount:
+
+```{r}
+met <- fit_kinetics(ws, models = "SFO", metabolite = "M1",
+                    compartment = c("water", "sediment"))
+met
+```
+
+```{r, eval = has_plots, fig.height = 3.5}
+plot_kinetics(met, xlab = "Day")
+```
+
+M1 passes the chi-square criterion
+(`r round(met$metabolites$chi2_err, 1)` %), but the curve overshoots its peak
+and then falls faster than the data: in the simulation, M1 forms in the water
+and in the sediment and moves between them, which a single compartment cannot
+describe. The exposure of organisms to the metabolite is summarised,
+as for the parent, by time-weighted averages over the same windows, from the
+measured values or from a fitted curve:
+
+```{r}
+twa_m1 <- calc_twa(ws, windows = c(7, 21, 28), substance = "M1", compartment = "water")
+twa_m1[c("window", "twa", "status")]
+```
+
+## Models beyond cosmet: mkin
+
+cosmet fits the models with an analytic solution: the parent models, SFO-SFO
+with one metabolite and the two-compartment model of Level P-II. Networks of
+several metabolites, each in the water and the sediment, are systems of
+differential equations, and the 'mkin' package (Ranke 2025) fits them.
+`to_mkin()` converts the data into its format, and `from_mkin()` brings the
+fit back: endpoints, chi-square errors, formation fractions and curves, which
+`plot_kinetics()` draws.
+
+```{r, eval = has_mkin}
+md <- to_mkin(ws)
+head(md)
+m <- mkin::mkinmod(
+  parent_w = mkin::mkinsub("SFO", c("parent_s", "M1_w")),
+  parent_s = mkin::mkinsub("SFO", c("parent_w", "M1_s")),
+  M1_w = mkin::mkinsub("SFO", "M1_s"),
+  M1_s = mkin::mkinsub("SFO", "M1_w"), quiet = TRUE
+)
+# mkin leaves out values of zero (here, the sediment and M1 at day 0)
+f <- mkin::mkinfit(m, md[md$value > 0, ], quiet = TRUE)
+res <- from_mkin(f, data = md)
+res
+```
+
+```{r, eval = has_mkin && has_plots, fig.height = 6}
+plot_kinetics(res, xlab = "Day")
+```
+
+The DT50 of the parent in the water and in the sediment that mkin reports are
+those of the total loss from each compartment, degradation and transfer
+together; the formation fractions split that loss between the sediment (or
+the water) and M1.
+
+### A real study
+
+mkin includes data from real water-sediment studies, used by the German
+Environment Agency to validate kinetic software (Ranke 2014). `from_mkin()`
+turns them into a data frame for `meso_exposure()`:
+
+```{r, eval = has_mkin}
+uba <- from_mkin(mkin::test_data_from_UBA_2014[[1]])
+river <- meso_exposure(uba, control = NULL, applications = 0, mesocosm_col = NULL,
+                       treatment_col = NULL, time_col = "time",
+                       substance_col = "substance", compartment_col = "compartment",
+                       parent = "parent", unit = "% applied")
+fit_water_sediment(river)
+fit_water_sediment(river, back_transfer = FALSE)
+```
+
+In this river study the parent leaves the water within days and only about
+10 % of the applied amount reaches the sediment. With back transfer, the fit
+attributes all the loss from the sediment to the transfer back to the water
+and none to degradation; without it, the sediment DegT50 is very uncertain,
+and in both fits the chi-square error of the sediment is above 15 %. The
+water DegT50 is well defined; how fast the parent degrades in the sediment is
+not.
+
+## From the laboratory to the mesocosm
+
+In a mesocosm only the water is usually measured, and its concentrations
+fall by degradation, by transfer to the sediment and to plants, and by
+volatilisation together: a mesocosm DT50 is a dissipation DT50, like that of
+the water column at Level P-I, not a DegT50. `azoxy_exposure` holds the
+azoxystrobin measured in the mesocosms of Amador et al. (2024), applied on
+days 0 and 14:
+
+```{r}
+expo <- subset(azoxy_exposure, habitat == "eutrophic_lake")
+e <- meso_exposure(expo, control = "0", applications = c(0, 14),
+                   mesocosm_col = "mesocosm", time_col = "day",
+                   treatment_col = "concentration", concentration_col = "concentration",
+                   value_col = "azoxystrobin", timing_col = "timing", unit = "µg/L")
+k <- fit_kinetics(e, models = "SFO")
+k$endpoints[c("treatment", "period", "dt50", "dt50_lower", "dt50_upper", "chi2_err")]
+```
+
+`fit_kinetics()` fits each treatment and application period separately, as
+`fit_dissipation(method = "nonlinear")` does, and adds the FOCUS checks. With
+three sampling times per application, only SFO leaves a degree of freedom for
+the chi-square test; FOMC or DFOP would need more sampling times.
+
+### A NOEC in the metrics of exposure
+
+The effects of the experiment are summarised as no-observed-effect
+concentrations (NOEC) expressed as nominal concentrations. With a measured
+exposure, the same NOEC can be expressed as the initial or the largest
+measured concentration, or as a time-weighted average over a window. Which
+one fits depends on the effect: peak concentrations for effects that follow
+a short exposure, time-weighted averages for those that build up with it
+(the ecotoxicologically relevant concentration of EFSA 2013).
+`express_noec()` gives them all, for the NOECs of `derive_noec()` or for
+nominal concentrations:
+
+```{r}
+ex20 <- express_noec(e, noec = 20)
+ex20[c("metric", "window", "value", "label", "pct_nominal")]
+```
+
+For the NOECs of the macroinvertebrates (here those of the taxa selected by
+`derive_noec()`), a NOEC below the lowest concentration keeps its `<`:
+
+```{r}
+macro <- subset(azoxy, community == "macroinvertebrates" &
+                  habitat == "eutrophic_lake")
+d <- meso_data(macro, control = "0", zero_fill = FALSE, mesocosm_col = "tank",
+               time_col = "day", treatment_col = "concentration",
+               concentration_col = "concentration", value_col = "abundance",
+               unit = "individuals/sample")
+noec <- derive_noec(test_control(transform_response(d, A = 2), method = "dunnett"),
+                    pre_times = -7)
+ex <- express_noec(e, noec, selected = TRUE, windows = 21)
+head(ex[c("taxon", "time", "noec_label", "metric", "window", "label")], 8)
+```
+
+```{r, include = FALSE}
+twa21 <- ex20[ex20$metric == "twa" & ex20$window == 21, ]
+```
+
+Azoxystrobin dissipated with DT50 of
+`r round(min(k$endpoints$dt50))` to `r round(max(k$endpoints$dt50))` days,
+so the 21-day time-weighted average was `r round(twa21$pct_nominal)` % of
+the nominal concentration: a NOEC of 20 µg/L nominal is a NOEC of
+`r signif(twa21$value, 3)` µg/L as a 21-day average. The exposure assessment
+must then be compared with the NOEC in the same metric.
+
+## References
+
+Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,
+Crettaz Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the
+fungicide azoxystrobin in two habitats representative of Mediterranean
+coastal wetlands: a mesocosm experiment. *Aquatic Toxicology* 267, 106828.
+<https://doi.org/10.1016/j.aquatox.2023.106828>
+
+EFSA Panel on Plant Protection Products and their Residues (2013). Guidance
+on tiered risk assessment for plant protection products for aquatic
+organisms in edge-of-field surface waters. *EFSA Journal* 11(7), 3290.
+<https://doi.org/10.2903/j.efsa.2013.3290>
+
+FOCUS (2014). *Generic guidance for estimating persistence and degradation
+kinetics from environmental fate studies on pesticides in EU registration*,
+version 1.1 (18 December 2014). Update of the report of the FOCUS Work Group
+on Degradation Kinetics, EC document reference Sanco/10058/2005 version 2.0
+(2006).
+
+OECD (2002). *Test No. 308: Aerobic and Anaerobic Transformation in Aquatic
+Sediment Systems*. OECD Guidelines for the Testing of Chemicals, Section 3.
+OECD Publishing, Paris. <https://doi.org/10.1787/9789264070523-en>
+
+Ranke J (2014). *Prüfung und Validierung von Modellierungssoftware als
+Alternative zu ModelMaker 4.0*. Umweltbundesamt, Projektnummer 27452.
+
+Ranke J (2025). mkin: Kinetic Evaluation of Chemical Degradation Data. R
+package. <https://CRAN.R-project.org/package=mkin>

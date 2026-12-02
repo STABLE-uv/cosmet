@@ -276,12 +276,14 @@ build_design <- function(obs, control, has_concentration, cols, call = sys.call(
         "Each mesocosm must have a single treatment and concentration for the",
         "whole experiment; these have more than one: %s. Check columns '%s'%s."
       ),
-      format_items(dup), cols[["treatment_col"]],
+      format_items(dup),
+      if ("treatment_col" %in% names(cols)) cols[["treatment_col"]] else "(treatment)",
       if (has_concentration) sprintf(" and '%s'", cols[["concentration_col"]]) else ""
     ), call = call)
   }
   design <- design[order(design$mesocosm, method = "radix"), , drop = FALSE]
   rownames(design) <- NULL
+  if (is.null(control)) return(design)
   if (!control %in% design$treatment) {
     abort_input(sprintf(
       "`control` = %s is not a level of column '%s', whose levels are %s.",
@@ -312,10 +314,10 @@ build_design <- function(obs, control, has_concentration, cols, call = sys.call(
   design
 }
 
-# Treatment levels: control first, then by concentration and name.
+# Treatment levels: control first (if any), then by concentration and name.
 design_levels <- function(design, control) {
   trt <- unique(design[c("treatment", "concentration")])
-  trt <- trt[trt$treatment != control, , drop = FALSE]
+  if (!is.null(control)) trt <- trt[trt$treatment != control, , drop = FALSE]
   trt <- trt[order(trt$concentration, trt$treatment, method = "radix"), , drop = FALSE]
   c(control, trt$treatment)
 }

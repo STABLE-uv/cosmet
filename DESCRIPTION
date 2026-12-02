@@ -19,10 +19,14 @@ Description: Analyses the data of aquatic mesocosm and microcosm experiments
     <doi:10.1007/s11356-014-3398-2>, and fits and tests principal response
     curves (van den Brink and ter Braak 1999 <doi:10.1002/etc.5620180207>)
     with 'vegan'. For the measured exposure, fits first-order dissipation
-    after each application and computes time-weighted average
-    concentrations. Includes the counts and the measured concentrations of
-    the azoxystrobin mesocosm experiment of Amador et al. (2024)
-    <doi:10.1016/j.aquatox.2023.106828>.
+    after each application, the kinetic models of the FOCUS guidance on
+    degradation kinetics for parent compounds and metabolites, and the
+    two-compartment model of water-sediment studies; computes time-weighted
+    average concentrations, expresses effect concentrations in each exposure
+    metric, and exchanges data and fits with 'mkin'. Includes the counts and
+    the measured concentrations of the azoxystrobin mesocosm experiment of
+    Amador et al. (2024) <doi:10.1016/j.aquatox.2023.106828> and a simulated
+    water-sediment study.
 License: MIT + file LICENSE
 Copyright: See the file COPYRIGHTS for the data in data/azoxy.rda and
     data/azoxy_exposure.rda, which come from Amador et al. (2024) under a CC
@@ -46,6 +50,7 @@ Suggests:
     ggplot2 (>= 3.4.0),
     ggrepel (>= 0.9.3),
     knitr,
+    mkin,
     mvtnorm,
     patchwork (>= 1.1.0),
     rmarkdown,

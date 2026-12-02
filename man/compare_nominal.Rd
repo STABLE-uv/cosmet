@@ -4,7 +4,13 @@
 \alias{compare_nominal}
 \title{Measured concentrations against the nominal ones}
 \usage{
-compare_nominal(x, by = "treatment", lag = 0)
+compare_nominal(
+  x,
+  by = "treatment",
+  lag = 0,
+  substance = NULL,
+  compartment = NULL
+)
 }
 \arguments{
 \item{x}{A \code{meso_exposure} object.}
@@ -16,6 +22,10 @@ with a value) or \code{"mesocosm"}.}
 to count as taken right after it (or right before it). The default, 0,
 takes only the samples taken at the application time; with times in
 days, \code{lag = 1/24} also takes those taken up to one hour later.}
+
+\item{substance, compartment}{The substance and the compartment of \code{x} to
+use (defaults: the applied substance, and the only compartment; required
+when \code{x} has several).}
 }
 \value{
 A data frame with one row per treatment (or mesocosm) and

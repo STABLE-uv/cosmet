@@ -76,7 +76,7 @@ test_that("invalid exposure data give informative errors", {
   expect_error(meso_exposure(dat, control = "0", applications = NA,
                              treatment_col = "concentration"),
                "finite numbers", class = "cosmet_error_input")
-  expect_error(meso_exposure_small(rbind(dat, dat[1, ])), "one sample per time",
+  expect_error(meso_exposure_small(rbind(dat, dat[1, ])), "one value per time",
                class = "cosmet_error_input")
 })
 

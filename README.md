@@ -17,11 +17,13 @@ or Dunnett’s test), derives no observed effect concentrations (NOEC)
 with optional criteria for consistent effects, computes minimum
 detectable differences (MDD), and fits and tests principal response
 curves (PRC). For the measured exposure, it fits first-order dissipation
-after each application (rate constants, DT50, DT90) and computes
-time-weighted average concentrations. Results are data frames that keep
-every intermediate decision (status of each taxon and date, criteria,
-critical values), and plots follow the usual figures of mesocosm
-studies.
+after each application (rate constants, DT50, DT90), the kinetic models
+of the FOCUS guidance for parent compounds, metabolites and
+water-sediment studies, computes time-weighted average concentrations
+and expresses NOECs in each exposure metric. Results are data frames
+that keep every intermediate decision (status of each taxon and date,
+criteria, critical values), and plots follow the usual figures of
+mesocosm studies.
 
 ## Installation
 
@@ -160,19 +162,23 @@ compare_nominal(e)[c("treatment", "application", "after", "pct_nominal", "pct_ad
 
 ## Methods and decisions
 
-| Step      | Function                                                                  | Method                                                                                                                                                                                                                                                                                                                               | Decisions (argument)                                                                                                              |
-|-----------|---------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------|
-| Data      | `meso_data()`                                                             | One row per mesocosm, time and taxon; observed zeros, unknown values and samples not taken are kept apart                                                                                                                                                                                                                            | Whether a taxon without a row is a zero (`zero_fill`, no default); analysed samples (`samples`)                                   |
-| Scale     | `transform_response()`                                                    | ln(A x + 1) (van den Brink et al. 2000)                                                                                                                                                                                                                                                                                              | `A` (no default)                                                                                                                  |
-| Tests     | `test_control()`                                                          | Step-down Williams test (Williams 1971, 1972) with a simulated null distribution, or Dunnett’s test (Dunnett 1955) by numerical integration                                                                                                                                                                                          | `method` (no default), `direction`, `alpha`, `step_variance` (Williams: variance of all groups or of the reduced design), `na_rm` |
-| NOEC      | `derive_noec()`                                                           | LOEC and NOEC per taxon and date; criteria of consistent effects                                                                                                                                                                                                                                                                     | `criteria` (`noec_criteria()`, `amador2024_criteria()`; abundance threshold for all the taxa or one per taxon), `pre_times`       |
-| MDD       | `calc_mdd()`                                                              | Brock et al. (2015), eq. 2, 5 and 6, and their MDD classes                                                                                                                                                                                                                                                                           | —                                                                                                                                 |
-| Community | `fit_prc()`, `test_prc()`, `community_noec()`                             | PRC (van den Brink and ter Braak 1999) with ‘vegan’; permutations of whole time series; Williams’ test on the first principal component of each date                                                                                                                                                                                 | `scaling`, `orientation`, `n_perm`, `seed`                                                                                        |
-| Exposure  | `meso_exposure()`, `fit_dissipation()`, `calc_twa()`, `compare_nominal()` | One or several applications, the same for all the treatments or a schedule for each; first-order dissipation after each application, by regression of ln C or nonlinear least squares (FOCUS 2014); time-weighted averages by the trapezoidal rule or the fitted curves; measured concentrations as a percentage of the nominal ones | `applications`, `method`, `k_by` (one rate constant per application or for all), `by`, `windows`, `start`, `lag`                  |
+| Step               | Function                                                                           | Method                                                                                                                                                                                                                                                                                                                                                            | Decisions (argument)                                                                                                                                                      |
+|--------------------|------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Data               | `meso_data()`                                                                      | One row per mesocosm, time and taxon; observed zeros, unknown values and samples not taken are kept apart                                                                                                                                                                                                                                                         | Whether a taxon without a row is a zero (`zero_fill`, no default); analysed samples (`samples`)                                                                           |
+| Scale              | `transform_response()`                                                             | ln(A x + 1) (van den Brink et al. 2000)                                                                                                                                                                                                                                                                                                                           | `A` (no default)                                                                                                                                                          |
+| Tests              | `test_control()`                                                                   | Step-down Williams test (Williams 1971, 1972) with a simulated null distribution, or Dunnett’s test (Dunnett 1955) by numerical integration                                                                                                                                                                                                                       | `method` (no default), `direction`, `alpha`, `step_variance` (Williams: variance of all groups or of the reduced design), `na_rm`                                         |
+| NOEC               | `derive_noec()`                                                                    | LOEC and NOEC per taxon and date; criteria of consistent effects                                                                                                                                                                                                                                                                                                  | `criteria` (`noec_criteria()`, `amador2024_criteria()`; abundance threshold for all the taxa or one per taxon), `pre_times`                                               |
+| MDD                | `calc_mdd()`                                                                       | Brock et al. (2015), eq. 2, 5 and 6, and their MDD classes                                                                                                                                                                                                                                                                                                        | —                                                                                                                                                                         |
+| Community          | `fit_prc()`, `test_prc()`, `community_noec()`                                      | PRC (van den Brink and ter Braak 1999) with ‘vegan’; permutations of whole time series; Williams’ test on the first principal component of each date                                                                                                                                                                                                              | `scaling`, `orientation`, `n_perm`, `seed`                                                                                                                                |
+| Exposure           | `meso_exposure()`, `fit_dissipation()`, `calc_twa()`, `compare_nominal()`          | One or several applications, the same for all the treatments or a schedule for each; substances and compartments; first-order dissipation after each application, by regression of ln C or nonlinear least squares (FOCUS 2014); time-weighted averages by the trapezoidal rule or the fitted curves; measured concentrations as a percentage of the nominal ones | `applications`, `below_limit` (values below the LOD or LOQ, no default), `method`, `k_by` (one rate constant per application or for all), `by`, `windows`, `start`, `lag` |
+| Kinetics           | `fit_kinetics()`, `fit_water_sediment()`, `plot_kinetics()`, `plot_mass_balance()` | SFO, FOMC, DFOP and HS for the parent and SFO-SFO with one metabolite, with the chi-square error and t-test of FOCUS (2014); two-compartment water-sediment model (FOCUS Level P-II): DegT50 in water and sediment, DT50 of the system and of the disappearance from the water                                                                                    | `models`, `compartment`, `metabolite`, `back_transfer`, `chi2_threshold`                                                                                                  |
+| mkin               | `to_mkin()`, `from_mkin()`                                                         | Data and fits of ‘mkin’ for models with several metabolites and compartments                                                                                                                                                                                                                                                                                      | —                                                                                                                                                                         |
+| Exposure of a NOEC | `express_noec()`                                                                   | Nominal, initial and maximum measured concentration and time-weighted averages of the treatment of each NOEC                                                                                                                                                                                                                                                      | `windows`, `method`                                                                                                                                                       |
 
-The vignette (`vignette("cosmet")`) goes through the whole analysis and
-explains each decision; the help pages give the equations and
-references.
+The vignettes go through the whole analysis of a mesocosm experiment
+(`vignette("cosmet")`) and from a water-sediment study to the exposure
+of a mesocosm (`vignette("exposure")`), and explain each decision; the
+help pages give the equations and references.
 
 ## Status
 
@@ -193,13 +199,23 @@ references.
   by 0.4 % to 3 % because the profile now jumps at the second
   application, and the rate constants differ because the script averaged
   rates between sampling days (see NEWS).
+- `fit_kinetics()` reproduces the DT50 and DT90 of the reference results
+  of FOCUS (2006) for its test datasets: within the range of the
+  programs that FOCUS compared, and within 0.5 % of their median except
+  for HS on dataset B, where the programs disagree. On the same data it
+  gives the same estimates as ‘mkin’ for the parent models, SFO-SFO and
+  the water-sediment model (relative differences below 0.001), except
+  where ‘mkin’ stops at a local optimum (HS on datasets B and D), where
+  cosmet finds a smaller residual sum of squares. These tests run when
+  ‘mkin’ is installed.
 - `R CMD check` runs on GitHub Actions on Linux, macOS and Windows
   (badge above). The minimum R version (4.1.0) has not been tested.
 
 ## Data
 
 `azoxy` and `azoxy_exposure` come from Amador et al. (2024) under a CC
-BY 4.0 licence: cite the article when you use them.
+BY 4.0 licence: cite the article when you use them. `water_sediment` is
+simulated and released with the package (MIT).
 
 Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,
 Crettaz Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the

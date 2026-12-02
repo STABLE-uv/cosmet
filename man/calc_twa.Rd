@@ -4,7 +4,17 @@
 \alias{calc_twa}
 \title{Time-weighted average concentrations}
 \usage{
-calc_twa(x, windows, method = "trapezoid", fit = NULL, start = NULL, by = NULL)
+calc_twa(
+  x,
+  windows,
+  method = "trapezoid",
+  fit = NULL,
+  start = NULL,
+  by = NULL,
+  substance = NULL,
+  compartment = NULL,
+  model = NULL
+)
 }
 \arguments{
 \item{x}{A \code{meso_exposure} object.}
@@ -16,7 +26,9 @@ example \code{c(7, 14, 21, 56)}; no default).}
 measured concentrations; \code{"model"}: exact integral of the fitted curves of
 \code{fit}.}
 
-\item{fit}{With \code{method = "model"}, the result of \code{fit_dissipation(x)}.}
+\item{fit}{With \code{method = "model"}, the result of \code{fit_dissipation(x)}, or
+of \code{\link[=fit_kinetics]{fit_kinetics()}} for the same substance (the applied one, or the
+metabolite of an SFO-SFO fit) and compartment.}
 
 \item{start}{Start of the windows: \code{NULL} (default) for the first
 application of each treatment, or a time, the same for all the
@@ -25,6 +37,13 @@ treatments.}
 \item{by}{\code{"treatment"} (TWA of the mean concentration of each treatment)
 or \code{"mesocosm"} (TWA of each mesocosm). Defaults to \code{"treatment"} with
 \code{method = "trapezoid"} and to the \code{by} of \code{fit} with \code{method = "model"}.}
+
+\item{substance, compartment}{The substance and the compartment of \code{x} to
+use (defaults: the applied substance, and the only compartment; required
+when \code{x} has several).}
+
+\item{model}{With a \code{\link[=fit_kinetics]{fit_kinetics()}} fit of several models, the model to
+integrate.}
 }
 \value{
 A data frame with one row per treatment (or mesocosm) and window:
@@ -64,7 +83,11 @@ exp(-k (t - tp))} in each period, integrated exactly:
   \left(e^{-k (u - t_p)} - e^{-k (v - t_p)}\right).}{
   integral from u to v of C(t) dt = (C0p / k) (exp(-k (u - tp)) - exp(-k (v - tp))).}
 Windows that end after the last measured value use the curve beyond the
-data and are marked \code{"extrapolated"}.
+data and are marked \code{"extrapolated"}. With a \code{\link[=fit_kinetics]{fit_kinetics()}} fit, the
+curves of the chosen model are integrated numerically
+(\code{\link[stats:integrate]{stats::integrate()}}), period by period; for a metabolite of an SFO-SFO
+fit, its curve, so that its TWA uses the same windows as that of the
+applied substance.
 
 When the concentration declines exponentially, the straight line between
 two samples lies above the curve, so the trapezoidal rule tends to give

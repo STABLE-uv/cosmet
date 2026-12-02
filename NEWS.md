@@ -43,6 +43,43 @@
   whose default is the option `cosmet.palette`. All of them now use
   `"viridis"` by default, the grids of `plot_noec()` and `plot_mdd()` too
   (before, `"mako"`).
+* Water-sediment studies and metabolites. `meso_exposure()` takes several
+  compartments (`compartment_col`, for example water and sediment) and
+  substances (`substance_col`, with the applied one in `parent`), a unit for
+  each compartment, studies without a control (`control = NULL`,
+  `treatment_col = NULL`) and replicates without an identity
+  (`mesocosm_col = NULL`, for destructive sampling). Values below the limit
+  of detection or of quantification are marked (`limit_col`, `lod_col`,
+  `loq_col`) and treated as `below_limit` says, which has no default: the
+  rules of FOCUS (2014), half the limit, the limit, zero, left out, or
+  censored.
+* `fit_kinetics()` fits the kinetic models of FOCUS (2014) to the parent
+  (SFO, FOMC, DFOP and HS) and to the parent and one metabolite (SFO-SFO,
+  `metabolite`): DT50 and DT90 with their intervals, the DT50 for modelling,
+  the chi-square error and the t-test of the rate constants, and the
+  formation fraction, DT50 and largest amount of the metabolite. Censored
+  values enter a Tobit likelihood. Several compartments are added up (the
+  whole system of a water-sediment study).
+* `fit_water_sediment()` fits the two-compartment model of FOCUS Level P-II:
+  the degradation half-lives (DegT50) in the water and in the sediment, the
+  DT50 and DT90 of the whole system and of the disappearance from the water,
+  and the largest amount in the sediment.
+* `to_mkin()` and `from_mkin()` exchange data and fits with 'mkin' (now
+  among the suggested packages), for models with several metabolites and
+  compartments.
+* `express_noec()` expresses NOECs (of `derive_noec()`, or nominal
+  concentrations) as the nominal, the initial and the maximum measured
+  concentration and time-weighted averages over several windows.
+* `calc_twa()`, `compare_nominal()`, `fit_dissipation()` and
+  `plot_exposure()` take `substance` and `compartment`;
+  `calc_twa(method = "model")` also takes the fits of `fit_kinetics()`.
+* `plot_kinetics()` draws kinetic fits with their data, or their residuals;
+  `plot_mass_balance()`, the amounts of each substance in each compartment
+  and their sum, in percent of the applied amount.
+* `water_sediment`: a simulated water-sediment study with a metabolite and
+  values below the limits.
+* New vignette, `vignette("exposure")`: from a water-sediment study to the
+  exposure of a mesocosm.
 * Criterion b takes one abundance threshold per taxon:
   `noec_criteria(min_abundance =)` accepts a vector named by the taxon, and
   `amador2024_criteria()` the community of each taxon. Data that mix

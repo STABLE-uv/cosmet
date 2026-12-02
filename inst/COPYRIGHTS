@@ -1,6 +1,8 @@
 The code of cosmet is under the MIT licence (file LICENSE). The data in
 data/azoxy.rda and data/azoxy_exposure.rda come from another source, under
-their own licence.
+their own licence. data/water_sediment.rda is simulated (script
+data-raw/water_sediment.R of the source repository) and is under the MIT
+licence of the package.
 
 data/azoxy.rda, data/azoxy_exposure.rda (and the files in
 data-raw/azoxystrobin/ of the source repository)
@@ -22,3 +24,15 @@ you use these data.
 data/amador2024_thresholds.rda holds the abundance thresholds of the criteria
 of the same article (Supplementary Text S11) and the factors of the
 transformation of its Methods.
+
+Data of other packages that cosmet does not include
+---------------------------------------------------
+
+The vignette "exposure", some examples and the tests use data sets of the R
+package mkin (GPL), read from mkin when it is installed and not copied into
+cosmet: the FOCUS (2006) datasets A to F and their reference results
+(FOCUS_2006_A to FOCUS_2006_F, FOCUS_2006_*_ref_A_to_F), and the
+water-sediment studies of test_data_from_UBA_2014 (Ranke J (2014).
+Pruefung und Validierung von Modellierungssoftware als Alternative zu
+ModelMaker 4.0. Umweltbundesamt, Projektnummer 27452). They are not
+distributed with cosmet because no licence of their own is stated for them.
