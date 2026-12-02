@@ -8,6 +8,16 @@
 \description{
 Analyses the data of aquatic mesocosm and microcosm experiments with chemicals, from the validation of the design to the effects on populations and communities. Compares every treatment with the control for each taxon and sampling date with the step-down test of Williams (1972) \doi{10.2307/2556164} or the test of Dunnett (1955) \doi{10.1080/01621459.1955.10501294}, derives no observed effect concentrations with optional criteria for consistent effects, computes minimum detectable differences following Brock et al. (2015) \doi{10.1007/s11356-014-3398-2}, and fits and tests principal response curves (van den Brink and ter Braak 1999 \doi{10.1002/etc.5620180207}) with 'vegan'. For the measured exposure, fits first-order dissipation after each application and computes time-weighted average concentrations. Includes the counts and the measured concentrations of the azoxystrobin mesocosm experiment of Amador et al. (2024) \doi{10.1016/j.aquatox.2023.106828}.
 }
+\section{Options}{
+
+\itemize{
+\item \code{cosmet.palette}: colour map of the plots, the default of \code{palette} in
+\code{\link[=plot_prc]{plot_prc()}}, \code{\link[=plot_timecourse]{plot_timecourse()}}, \code{\link[=plot_exposure]{plot_exposure()}}, \code{\link[=plot_noec]{plot_noec()}} and
+\code{\link[=plot_mdd]{plot_mdd()}} (\code{"viridis"} if it is not set). For example,
+\code{options(cosmet.palette = "cividis")} changes it for the session.
+}
+}
+
 \seealso{
 Useful links:
 \itemize{

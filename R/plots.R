@@ -1,8 +1,18 @@
-# Colours: the control in grey and the treatments on the viridis "mako"
-# scale (perceptually uniform, readable with colour-vision deficiencies),
-# lighter for lower concentrations. The lightest step (0.75 on the scale)
-# still has a contrast of about 2:1 with a white background.
-treatment_colours <- function(levels_trt, colours = NULL, call = sys.call(-1)) {
+# Colour maps of 'viridisLite' that the plots take in `palette`: perceptually
+# uniform and readable with colour-vision deficiencies ("turbo", which is not,
+# is left out).
+plot_palettes <- c("viridis", "magma", "inferno", "plasma", "cividis", "rocket", "mako")
+
+# `k` colours of a map, from `begin` to `end` of it.
+palette_steps <- function(k, palette, begin, end, direction = 1) {
+  viridisLite::viridis(k, begin = begin, end = end, direction = direction, option = palette)
+}
+
+# Colours: the control in grey and the treatments on `palette`, lighter for
+# lower concentrations. The lightest step (0.75 on the map) still has a
+# contrast of at least 2:1 with a white background in every map.
+treatment_colours <- function(levels_trt, colours = NULL, palette = "viridis",
+                              call = sys.call(-1)) {
   n <- length(levels_trt)
   if (!is.null(colours)) {
     if (!is.character(colours) || anyNA(colours)) {
@@ -24,18 +34,17 @@ treatment_colours <- function(levels_trt, colours = NULL, call = sys.call(-1)) {
   }
   k <- n - 1L
   steps <- if (k == 1L) {
-    viridisLite::mako(3, begin = 0.15, end = 0.75)[2L]
+    palette_steps(3L, palette, begin = 0.15, end = 0.75)[2L]
   } else {
-    viridisLite::mako(k, begin = 0.15, end = 0.75, direction = -1)
+    palette_steps(k, palette, begin = 0.15, end = 0.75, direction = -1)
   }
   stats::setNames(c("grey45", steps), levels_trt)
 }
 
 # Sequential fills for ordered classes, darkest first, and the text colour
 # that reads on each.
-class_fills <- function(k) {
-  if (k == 1L) viridisLite::mako(3, begin = 0.15, end = 0.8)[2L] else
-    viridisLite::mako(k, begin = 0.15, end = 0.8)
+class_fills <- function(k, palette = "viridis") {
+  if (k == 1L) palette_steps(3L, palette, 0.15, 0.8)[2L] else palette_steps(k, palette, 0.15, 0.8)
 }
 
 text_on <- function(fill) {
@@ -92,11 +101,15 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #' @param sigma Scale of the pseudo-logarithm (default 0.35); smaller values
 #'   compress more.
 #' @param colours,labels `NULL` (defaults: the control in grey and the
-#'   treatments on the viridis "mako" scale, from light to dark as the
-#'   concentration increases; labels with the concentrations) or one colour or
-#'   label per treatment, control first, optionally named by treatment.
+#'   treatments on `palette`, from light to dark as the concentration
+#'   increases; labels with the concentrations) or one colour or label per
+#'   treatment, control first, optionally named by treatment.
 #' @param xlab Label of the time axis (default `"Time"`).
 #' @param label_size Size of the taxon labels (default 3).
+#' @param palette Colour map, one of those of 'viridisLite': `"viridis"`,
+#'   `"magma"`, `"inferno"`, `"plasma"`, `"cividis"`, `"rocket"` or `"mako"`.
+#'   The default is the option `cosmet.palette` or, if it is not set,
+#'   `"viridis"`.
 #'
 #' @return A 'patchwork' object (print it to draw it).
 #' @seealso [fit_prc()].
@@ -110,7 +123,8 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #' prc <- fit_prc(transform_response(d, A = 2))
 #' plot_prc(prc, xlab = "Day")
 plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 0.35,
-                     colours = NULL, labels = NULL, xlab = "Time", label_size = 3) {
+                     colours = NULL, labels = NULL, xlab = "Time", label_size = 3,
+                     palette = getOption("cosmet.palette", "viridis")) {
   if (!inherits(x, "meso_prc")) abort_input("`x` must be the result of fit_prc().")
   check_installed(c("ggplot2", "ggrepel", "patchwork", "viridisLite"),
                   "plot principal response curves")
@@ -119,9 +133,10 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
   check_number(sigma, lower = 0, include_lower = FALSE)
   check_string(xlab)
   check_number(label_size, lower = 0, include_lower = FALSE)
+  check_choice(palette, plot_palettes)
   s <- x$settings
   lev <- s$treatments
-  col <- treatment_colours(lev, colours)
+  col <- treatment_colours(lev, colours, palette = palette)
   lab <- treatment_labels(lev, s$concentrations, s$control, s$concentration_unit, labels)
   curves <- x$curves
   curves$treatment <- factor(curves$treatment, levels = lev)
@@ -198,17 +213,18 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
 #'
 #' `plot_noec()` draws the NOECs of [derive_noec()] or [community_noec()] as
 #' a grid of taxa by sampling times. Cells with an effect are coloured by
-#' their NOEC on the viridis "mako" scale (darker for lower concentrations)
-#' and labelled with it, with a
-#' triangle for the direction (up for increases, down for decreases); cells
-#' without an effect at the highest concentration are light grey; cells that
-#' could not be tested are blank. Needs the optional package 'ggplot2'.
+#' their NOEC on `palette` (darker for lower concentrations) and labelled
+#' with it, with a triangle for the direction (up for increases, down for
+#' decreases); cells without an effect at the highest concentration are light
+#' grey; cells that could not be tested are blank. Needs the optional
+#' packages 'ggplot2' and 'viridisLite'.
 #'
 #' @param x A `meso_noec` object.
 #' @param selected If `TRUE`, only the selected effects are coloured and
 #'   labelled, and only the taxa with at least one are shown (default
 #'   `FALSE`).
 #' @param xlab Label of the time axis (default `"Time"`).
+#' @param palette Colour map, as in [plot_prc()].
 #'
 #' @return A ggplot object.
 #' @seealso [noec_table()].
@@ -221,13 +237,15 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
 #' noec <- derive_noec(test_control(transform_response(d, A = 2), method = "dunnett"),
 #'                     pre_times = -7)
 #' plot_noec(noec, xlab = "Day")
-plot_noec <- function(x, selected = FALSE, xlab = "Time") {
+plot_noec <- function(x, selected = FALSE, xlab = "Time",
+                      palette = getOption("cosmet.palette", "viridis")) {
   if (!inherits(x, "meso_noec")) {
     abort_input("`x` must be the result of derive_noec() or community_noec().")
   }
   check_installed(c("ggplot2", "viridisLite"), "plot NOECs")
   check_flag(selected)
   check_string(xlab)
+  check_choice(palette, plot_palettes)
   n <- x$noec
   conc <- sort(x$settings$concentrations[-1L])
   has_effect <- !is.na(n$loec)
@@ -257,7 +275,7 @@ plot_noec <- function(x, selected = FALSE, xlab = "Time") {
   n$fill[no_effect] <- "No effect"
   n$fill <- factor(n$fill, levels = lev)
   # Lower NOEC (more sensitive) = darker; no effect = light grey.
-  fills <- stats::setNames(c(class_fills(length(lev_effect)), "#f0efec"), lev)
+  fills <- stats::setNames(c(class_fills(length(lev_effect), palette), "#f0efec"), lev)
   text_col <- stats::setNames(text_on(fills), lev)
   n$text_colour <- ifelse(is.na(n$fill), "#0b0b0b", text_col[as.character(n$fill)])
   n$taxon <- factor(n$taxon, levels = rev(unique(n$taxon)))
@@ -268,7 +286,9 @@ plot_noec <- function(x, selected = FALSE, xlab = "Time") {
   arrows <- n[!is.na(n$shape), , drop = FALSE]
   arrows$x <- arrows$x + 0.28
   ggplot2::ggplot(n, ggplot2::aes(x = .data$x, y = .data$taxon)) +
-    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "#ffffff", linewidth = 0.8) +
+    # show.legend = TRUE: keys also for the classes absent from the data.
+    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "#ffffff", linewidth = 0.8,
+                       show.legend = TRUE) +
     ggplot2::geom_text(ggplot2::aes(x = .data$label_x, label = .data$label,
                                     colour = .data$text_colour),
                        size = 3, na.rm = TRUE) +
@@ -290,12 +310,15 @@ plot_noec <- function(x, selected = FALSE, xlab = "Time") {
 #'
 #' `plot_mdd()` draws the MDD classes of [calc_mdd()] for one concentration
 #' as a grid of taxa by sampling times, labelled with the MDD as % of the
-#' control. Needs the optional package 'ggplot2'.
+#' control. The classes are coloured on `palette`, darker for smaller MDDs;
+#' class 0 is light grey. Needs the optional packages 'ggplot2' and
+#' 'viridisLite'.
 #'
 #' @param x A data frame from [calc_mdd()].
 #' @param concentration The concentration to show; `NULL` (default) for the
 #'   highest.
 #' @param xlab Label of the time axis (default `"Time"`).
+#' @param palette Colour map, as in [plot_prc()].
 #'
 #' @return A ggplot object.
 #' @export
@@ -306,12 +329,14 @@ plot_noec <- function(x, selected = FALSE, xlab = "Time") {
 #'                concentration_col = "concentration", value_col = "abundance")
 #' mdd <- calc_mdd(test_control(transform_response(d, A = 2), method = "dunnett"))
 #' plot_mdd(mdd, xlab = "Day")
-plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
+plot_mdd <- function(x, concentration = NULL, xlab = "Time",
+                     palette = getOption("cosmet.palette", "viridis")) {
   check_data_frame(x)
   check_columns(x, c("taxon", "time", "concentration", "mdd_pct", "mdd_class"))
   check_installed(c("ggplot2", "viridisLite"), "plot minimum detectable differences")
   check_number(concentration, allow_null = TRUE)
   check_string(xlab)
+  check_choice(palette, plot_palettes)
   conc_all <- sort(unique(x$concentration))
   if (is.null(concentration)) concentration <- max(conc_all)
   if (!concentration %in% conc_all) {
@@ -319,7 +344,7 @@ plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
   }
   d <- x[x$concentration == concentration, , drop = FALSE]
   lev <- c("IV", "III", "II", "I", "0")
-  fills <- stats::setNames(c(class_fills(4L), "#f0efec"), lev)
+  fills <- stats::setNames(c(class_fills(4L, palette), "#f0efec"), lev)
   text_col <- stats::setNames(text_on(fills), lev)
   d$fill <- factor(d$mdd_class, levels = lev)
   d$label <- ifelse(is.na(d$mdd_pct), NA_character_, sprintf("%.0f", d$mdd_pct))
@@ -328,7 +353,9 @@ plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
   d$time_f <- factor(format(d$time, trim = TRUE),
                      levels = format(sort(unique(x$time)), trim = TRUE))
   ggplot2::ggplot(d, ggplot2::aes(x = .data$time_f, y = .data$taxon)) +
-    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "#ffffff", linewidth = 0.8) +
+    # show.legend = TRUE: keys also for the classes absent from the data.
+    ggplot2::geom_tile(ggplot2::aes(fill = .data$fill), colour = "#ffffff", linewidth = 0.8,
+                       show.legend = TRUE) +
     ggplot2::geom_text(ggplot2::aes(label = .data$label, colour = .data$text_colour),
                        size = 3, na.rm = TRUE) +
     ggplot2::scale_fill_manual(values = fills, breaks = lev, drop = FALSE,
@@ -348,7 +375,7 @@ plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
 #'
 #' `plot_timecourse()` draws, for each taxon, the mean of every treatment at
 #' every sampling time, with the application times as dashed vertical lines.
-#' Needs the optional package 'ggplot2'.
+#' Needs the optional packages 'ggplot2' and 'viridisLite'.
 #'
 #' @param x A [meso_data()] object.
 #' @param taxa The taxa (or variables) to plot.
@@ -356,7 +383,7 @@ plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
 #'   `"value"` (the original values).
 #' @param show_replicates If `TRUE`, also the value of each mesocosm (default
 #'   `FALSE`).
-#' @param colours,labels As in [plot_prc()].
+#' @param colours,labels,palette As in [plot_prc()].
 #' @param xlab Label of the time axis (default `"Time"`).
 #'
 #' @return A ggplot object.
@@ -372,18 +399,20 @@ plot_mdd <- function(x, concentration = NULL, xlab = "Time") {
 #'                applications = c(0, 14))
 #' plot_timecourse(transform_response(d, A = 2), taxa = c("Chironomini", "Cloeon"))
 plot_timecourse <- function(x, taxa, scale = "response", show_replicates = FALSE,
-                            colours = NULL, labels = NULL, xlab = "Time") {
+                            colours = NULL, labels = NULL, xlab = "Time",
+                            palette = getOption("cosmet.palette", "viridis")) {
   check_meso_data(x)
   check_installed(c("ggplot2", "viridisLite"), "plot taxa over time")
   if (missing(taxa)) abort_input("`taxa` is missing: give the taxa to plot.")
   check_choice(scale, c("response", "value"))
   check_flag(show_replicates)
   check_string(xlab)
+  check_choice(palette, plot_palettes)
   d <- select_taxa(x, taxa)
   s <- x$settings
   lev <- s$treatments
   conc <- x$design$concentration[match(lev, x$design$treatment)]
-  col <- treatment_colours(lev, colours)
+  col <- treatment_colours(lev, colours, palette = palette)
   lab <- treatment_labels(lev, conc, s$control, s$concentration_unit, labels)
   d$y <- d[[scale]]
   keep <- !is.na(d$y)

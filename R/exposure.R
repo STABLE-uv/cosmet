@@ -1340,11 +1340,12 @@ compare_nominal <- function(x, by = "treatment", lag = 0) {
 #' @param show_nominal Draw the nominal concentration of each treatment
 #'   (`concentration_col` of [meso_exposure()]) as a dotted line (default
 #'   `TRUE`; nothing is drawn when it is unknown).
-#' @param colours,labels `NULL` (defaults: the treatments on the viridis
-#'   "mako" scale, from light to dark as the concentration increases, and the
-#'   control in grey; labels with the concentrations) or one colour or label
-#'   per treatment, control first, optionally named by treatment.
+#' @param colours,labels `NULL` (defaults: the treatments on `palette`, from
+#'   light to dark as the concentration increases, and the control in grey;
+#'   labels with the concentrations) or one colour or label per treatment,
+#'   control first, optionally named by treatment.
 #' @param xlab Label of the time axis (default `"Time"`).
+#' @param palette Colour map, as in [plot_prc()].
 #'
 #' @return A 'ggplot2' object.
 #' @seealso [meso_exposure()], [fit_dissipation()], [calc_twa()].
@@ -1361,7 +1362,8 @@ compare_nominal <- function(x, by = "treatment", lag = 0) {
 #' plot_exposure(e, show = "replicates", scale = "log", xlab = "Day")
 plot_exposure <- function(x, fit = NULL, show = "mean_sd", scale = "linear",
                           show_control = FALSE, show_nominal = TRUE, colours = NULL,
-                          labels = NULL, xlab = "Time") {
+                          labels = NULL, xlab = "Time",
+                          palette = getOption("cosmet.palette", "viridis")) {
   check_meso_exposure(x)
   check_installed(c("ggplot2", "viridisLite"), "plot the exposure")
   check_choice(show, c("mean_sd", "replicates", "both"))
@@ -1369,6 +1371,7 @@ plot_exposure <- function(x, fit = NULL, show = "mean_sd", scale = "linear",
   check_flag(show_control)
   check_flag(show_nominal)
   check_string(xlab)
+  check_choice(palette, plot_palettes)
   if (!is.null(fit)) {
     check_meso_dissipation(fit)
     check_same_exposure(fit, x)
@@ -1376,7 +1379,7 @@ plot_exposure <- function(x, fit = NULL, show = "mean_sd", scale = "linear",
   s <- x$settings
   lev <- s$treatments
   conc <- x$design$concentration[match(lev, x$design$treatment)]
-  col <- treatment_colours(lev, colours)
+  col <- treatment_colours(lev, colours, palette = palette)
   lab <- exposure_labels(lev, conc, s$control, s$unit, labels)
   shown <- if (show_control) lev else lev[-1L]
   panel <- function(trt) factor(lab[trt], levels = unique(lab[shown]))

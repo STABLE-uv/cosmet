@@ -142,6 +142,15 @@ res[res$crit_a %in% TRUE, c("taxon", "time", "direction", "noec_label", "crit_b"
 noec_table(noec, selected = TRUE)
 ```
 
+```{r, eval = has_plots, fig.height = 6}
+plot_noec(noec, xlab = "Day")
+```
+
+The plots colour the treatments, the NOECs and the MDD classes with a colour
+map of 'viridisLite', `"viridis"` by default. `palette` chooses another (for
+example `"cividis"` or `"mako"`), and `options(cosmet.palette = "mako")`
+changes it for all the plots of the session.
+
 The thresholds of criterion b carry their units: those of phytoplankton are
 in cells/mL and are converted if the data are in cells/L; incompatible units
 are an error.
@@ -177,10 +186,6 @@ crit_zoo
 noec_zoo <- derive_noec(test_control(dz, method = "williams"), pre_times = -7,
                         criteria = crit_zoo)
 noec_table(noec_zoo, selected = TRUE)
-```
-
-```{r, eval = has_plots, fig.height = 6}
-plot_noec(noec, xlab = "Day")
 ```
 
 Dunnett's test does not assume a monotonic response; a significant

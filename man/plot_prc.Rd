@@ -12,7 +12,8 @@ plot_prc(
   colours = NULL,
   labels = NULL,
   xlab = "Time",
-  label_size = 3
+  label_size = 3,
+  palette = getOption("cosmet.palette", "viridis")
 )
 }
 \arguments{
@@ -30,13 +31,18 @@ they are. The axis is labelled with the weights in both cases.}
 compress more.}
 
 \item{colours, labels}{\code{NULL} (defaults: the control in grey and the
-treatments on the viridis "mako" scale, from light to dark as the
-concentration increases; labels with the concentrations) or one colour or
-label per treatment, control first, optionally named by treatment.}
+treatments on \code{palette}, from light to dark as the concentration
+increases; labels with the concentrations) or one colour or label per
+treatment, control first, optionally named by treatment.}
 
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
 
 \item{label_size}{Size of the taxon labels (default 3).}
+
+\item{palette}{Colour map, one of those of 'viridisLite': \code{"viridis"},
+\code{"magma"}, \code{"inferno"}, \code{"plasma"}, \code{"cividis"}, \code{"rocket"} or \code{"mako"}.
+The default is the option \code{cosmet.palette} or, if it is not set,
+\code{"viridis"}.}
 }
 \value{
 A 'patchwork' object (print it to draw it).

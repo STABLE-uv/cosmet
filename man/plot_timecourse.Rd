@@ -11,7 +11,8 @@ plot_timecourse(
   show_replicates = FALSE,
   colours = NULL,
   labels = NULL,
-  xlab = "Time"
+  xlab = "Time",
+  palette = getOption("cosmet.palette", "viridis")
 )
 }
 \arguments{
@@ -25,7 +26,7 @@ plot_timecourse(
 \item{show_replicates}{If \code{TRUE}, also the value of each mesocosm (default
 \code{FALSE}).}
 
-\item{colours, labels}{As in \code{\link[=plot_prc]{plot_prc()}}.}
+\item{colours, labels, palette}{As in \code{\link[=plot_prc]{plot_prc()}}.}
 
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
 }
@@ -35,7 +36,7 @@ A ggplot object.
 \description{
 \code{plot_timecourse()} draws, for each taxon, the mean of every treatment at
 every sampling time, with the application times as dashed vertical lines.
-Needs the optional package 'ggplot2'.
+Needs the optional packages 'ggplot2' and 'viridisLite'.
 }
 \section{Missing values and zeros}{
 

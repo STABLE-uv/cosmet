@@ -38,6 +38,11 @@
   fitted curves (needs 'ggplot2').
 * `azoxy_exposure`: measured azoxystrobin of the experiment of Amador et al.
   (2024).
+* The plots take `palette`, a colour map of 'viridisLite' (`"viridis"`,
+  `"magma"`, `"inferno"`, `"plasma"`, `"cividis"`, `"rocket"` or `"mako"`),
+  whose default is the option `cosmet.palette`. All of them now use
+  `"viridis"` by default, the grids of `plot_noec()` and `plot_mdd()` too
+  (before, `"mako"`).
 * Criterion b takes one abundance threshold per taxon:
   `noec_criteria(min_abundance =)` accepts a vector named by the taxon, and
   `amador2024_criteria()` the community of each taxon. Data that mix
@@ -52,6 +57,9 @@
   overlap when their weights are close. They are moved up or down with
   'ggrepel' (now among the suggested packages), each with a line to its
   weight, and the right margin grows with the longest name.
+* `plot_noec()` and `plot_mdd()` draw the legend key of every class, also
+  of those absent from the data, whose keys were left blank with 'ggplot2'
+  3.5.0 or later.
 
 ## Changes with respect to the original scripts
 

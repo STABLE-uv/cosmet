@@ -13,7 +13,8 @@ plot_exposure(
   show_nominal = TRUE,
   colours = NULL,
   labels = NULL,
-  xlab = "Time"
+  xlab = "Time",
+  palette = getOption("cosmet.palette", "viridis")
 )
 }
 \arguments{
@@ -38,12 +39,14 @@ it is empty when the controls have no values.}
 (\code{concentration_col} of \code{\link[=meso_exposure]{meso_exposure()}}) as a dotted line (default
 \code{TRUE}; nothing is drawn when it is unknown).}
 
-\item{colours, labels}{\code{NULL} (defaults: the treatments on the viridis
-"mako" scale, from light to dark as the concentration increases, and the
-control in grey; labels with the concentrations) or one colour or label
-per treatment, control first, optionally named by treatment.}
+\item{colours, labels}{\code{NULL} (defaults: the treatments on \code{palette}, from
+light to dark as the concentration increases, and the control in grey;
+labels with the concentrations) or one colour or label per treatment,
+control first, optionally named by treatment.}
 
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
+
+\item{palette}{Colour map, as in \code{\link[=plot_prc]{plot_prc()}}.}
 }
 \value{
 A 'ggplot2' object.

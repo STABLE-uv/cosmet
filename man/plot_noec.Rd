@@ -4,7 +4,12 @@
 \alias{plot_noec}
 \title{Plot the NOECs of every taxon and time}
 \usage{
-plot_noec(x, selected = FALSE, xlab = "Time")
+plot_noec(
+  x,
+  selected = FALSE,
+  xlab = "Time",
+  palette = getOption("cosmet.palette", "viridis")
+)
 }
 \arguments{
 \item{x}{A \code{meso_noec} object.}
@@ -14,6 +19,8 @@ labelled, and only the taxa with at least one are shown (default
 \code{FALSE}).}
 
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
+
+\item{palette}{Colour map, as in \code{\link[=plot_prc]{plot_prc()}}.}
 }
 \value{
 A ggplot object.
@@ -21,11 +28,11 @@ A ggplot object.
 \description{
 \code{plot_noec()} draws the NOECs of \code{\link[=derive_noec]{derive_noec()}} or \code{\link[=community_noec]{community_noec()}} as
 a grid of taxa by sampling times. Cells with an effect are coloured by
-their NOEC on the viridis "mako" scale (darker for lower concentrations)
-and labelled with it, with a
-triangle for the direction (up for increases, down for decreases); cells
-without an effect at the highest concentration are light grey; cells that
-could not be tested are blank. Needs the optional package 'ggplot2'.
+their NOEC on \code{palette} (darker for lower concentrations) and labelled
+with it, with a triangle for the direction (up for increases, down for
+decreases); cells without an effect at the highest concentration are light
+grey; cells that could not be tested are blank. Needs the optional
+packages 'ggplot2' and 'viridisLite'.
 }
 \examples{
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

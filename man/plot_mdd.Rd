@@ -4,7 +4,12 @@
 \alias{plot_mdd}
 \title{Plot the minimum detectable differences}
 \usage{
-plot_mdd(x, concentration = NULL, xlab = "Time")
+plot_mdd(
+  x,
+  concentration = NULL,
+  xlab = "Time",
+  palette = getOption("cosmet.palette", "viridis")
+)
 }
 \arguments{
 \item{x}{A data frame from \code{\link[=calc_mdd]{calc_mdd()}}.}
@@ -13,6 +18,8 @@ plot_mdd(x, concentration = NULL, xlab = "Time")
 highest.}
 
 \item{xlab}{Label of the time axis (default \code{"Time"}).}
+
+\item{palette}{Colour map, as in \code{\link[=plot_prc]{plot_prc()}}.}
 }
 \value{
 A ggplot object.
@@ -20,7 +27,9 @@ A ggplot object.
 \description{
 \code{plot_mdd()} draws the MDD classes of \code{\link[=calc_mdd]{calc_mdd()}} for one concentration
 as a grid of taxa by sampling times, labelled with the MDD as \% of the
-control. Needs the optional package 'ggplot2'.
+control. The classes are coloured on \code{palette}, darker for smaller MDDs;
+class 0 is light grey. Needs the optional packages 'ggplot2' and
+'viridisLite'.
 }
 \examples{
 \dontshow{if (requireNamespace("ggplot2", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

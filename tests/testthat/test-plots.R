@@ -58,6 +58,36 @@ test_that("plot options are checked", {
                "must be one of")
 })
 
+test_that("the plots take a colour map of viridisLite", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("viridisLite")
+  lev <- c("0", "2", "20", "200")
+  expect_identical(unname(treatment_colours(lev)),
+                   c("grey45", viridisLite::viridis(3, begin = 0.15, end = 0.75, direction = -1)))
+  expect_identical(unname(treatment_colours(lev, palette = "magma")),
+                   c("grey45", viridisLite::magma(3, begin = 0.15, end = 0.75, direction = -1)))
+  expect_identical(class_fills(4L, "cividis"), viridisLite::cividis(4, begin = 0.15, end = 0.8))
+  d <- azoxy_macro(taxa = c("Chironomini", "Micronecta", "Caenidae", "Cloeon"))
+  tw <- test_control(d, method = "dunnett")
+  noec <- derive_noec(tw, pre_times = -7)
+  # Fills of the classes (not the light grey of no effect or the white of the
+  # cells without a test); without palette, the plots take cosmet.palette.
+  fills <- function(p) {
+    setdiff(unique(ggplot2::layer_data(p, 1L)$fill), c("#f0efec", "#ffffff", NA))
+  }
+  expect_true(all(fills(plot_noec(noec)) %in% viridisLite::viridis(3, begin = 0.15, end = 0.8)))
+  expect_true(all(fills(plot_mdd(calc_mdd(tw), palette = "rocket")) %in%
+                    viridisLite::rocket(4, begin = 0.15, end = 0.8)))
+  withr::local_options(cosmet.palette = "mako")
+  expect_true(all(fills(plot_noec(noec)) %in% viridisLite::mako(3, begin = 0.15, end = 0.8)))
+  colours <- unique(ggplot2::layer_data(plot_timecourse(d, taxa = "Cloeon"), 2L)$colour)
+  expect_setequal(colours, c("grey45", viridisLite::mako(3, begin = 0.15, end = 0.75)))
+  expect_error(plot_noec(noec, palette = "turbo"), "must be one of",
+               class = "cosmet_error_input")
+  withr::local_options(cosmet.palette = "rainbow")
+  expect_error(plot_mdd(calc_mdd(tw)), "`palette` must be one of", class = "cosmet_error_input")
+})
+
 test_that("the names of the taxa do not overlap in the panel of weights", {
   skip_if_not_installed("ggplot2")
   skip_if_not_installed("ggrepel")
