@@ -1,5 +1,6 @@
 # Boxes (inches, in the viewport of the panel) of the labels that ggrepel has
-# placed in the plot on the current device; call after print() and
+# placed in the plot on the current device, and the right edge of each label
+# on the device (inches from its left edge); call after print() and
 # grid::grid.force().
 repel_label_boxes <- function() {
   ls <- grid::grid.ls(print = FALSE, viewports = TRUE, fullNames = FALSE)
@@ -13,7 +14,9 @@ repel_label_boxes <- function() {
       left = grid::convertX(grid::grobX(label, "west"), "inches", valueOnly = TRUE),
       right = grid::convertX(grid::grobX(label, "east"), "inches", valueOnly = TRUE),
       bottom = grid::convertY(grid::grobY(label, "south"), "inches", valueOnly = TRUE),
-      top = grid::convertY(grid::grobY(label, "north"), "inches", valueOnly = TRUE)
+      top = grid::convertY(grid::grobY(label, "north"), "inches", valueOnly = TRUE),
+      device_right = grid::deviceLoc(grid::grobX(label, "east"), grid::grobY(label, "north"),
+                                     valueOnly = TRUE)$x
     )
   })
   grid::upViewport(0)
@@ -119,6 +122,28 @@ test_that("the names of the taxa do not overlap in the panel of weights", {
       boxes$left[i] < boxes$right[j] && boxes$left[j] < boxes$right[i]
   }))
   expect_false(any(overlap))
+})
+
+test_that("the names of the taxa fit in the figure, also with a theme added", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ggrepel")
+  skip_if_not_installed("patchwork")
+  prc <- fit_prc(azoxy_macro())
+  # The room of the labels does not come from the theme, so a theme added
+  # to the plot (with &) does not take it away.
+  plots <- list(plot_prc(prc), plot_prc(prc, label_size = 4),
+                plot_prc(prc) & ggplot2::theme_bw(),
+                plot_prc(prc) & ggplot2::theme(plot.margin = ggplot2::margin(5, 5, 5, 5)))
+  for (p in plots) {
+    out <- withr::local_tempfile(fileext = ".png")
+    grDevices::png(out, width = 5, height = 4, units = "in", res = 100)
+    print(p)
+    grid::grid.force()
+    right <- repel_label_boxes()$device_right
+    width <- grDevices::dev.size("in")[1]
+    grDevices::dev.off()
+    expect_true(length(right) > 0L && all(right <= width))
+  }
 })
 
 test_that("plots explain how to install a missing package", {

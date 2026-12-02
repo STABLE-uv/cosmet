@@ -88,8 +88,10 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #' every treatment over time, and, in a panel on its right, the weights
 #' \eqn{b_k} of the taxa with the largest absolute weights. The names of the
 #' taxa are moved up or down so that they do not overlap, each with a line to
-#' its weight. Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork'
-#' and 'viridisLite'.
+#' its weight, in a column as wide as the longest name (measured with the
+#' fonts of the device), which a theme added to the plot does not narrow.
+#' Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork' and
+#' 'viridisLite'.
 #'
 #' @param x A `meso_prc` object.
 #' @param min_weight Taxa with an absolute weight of at least this value are
@@ -169,12 +171,17 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
   w$y <- tf(w$bk)
   w$label <- sprintf("%s  (%+.2f)", w$taxon, w$bk)
   breaks_raw <- pretty(range(c(w$bk, 0)), n = 6)
+  # The labels start at the right edge of the panel and take a column of
+  # their own, as wide as the longest label. Its width is measured when the
+  # plot is drawn, with the fonts of the device, and does not depend on the
+  # theme, so that a theme added to the plot does not cut the labels.
   label_x <- 0.10
-  # Room on the right for the longest label (about 0.55 em per character).
-  label_room <- max(100, ceiling(0.55 * label_size * ggplot2::.pt * max(nchar(w$label))) - 20)
-  # Labels to the right of the axis, moved only up or down so that they do
-  # not overlap (all of them: max.overlaps = Inf), each joined to its weight;
-  # a fixed seed gives the same layout every time.
+  label_width <- grid::grobWidth(grid::textGrob(
+    w$label, x = 0, just = "left", gp = grid::gpar(fontsize = label_size * ggplot2::.pt)
+  ))
+  # Labels moved only up or down so that they do not overlap (all of them:
+  # max.overlaps = Inf), each joined to its weight; a fixed seed gives the
+  # same layout every time.
   p_bk <- ggplot2::ggplot(w, ggplot2::aes(x = 0, y = .data$y)) +
     ggplot2::geom_vline(xintercept = 0, colour = "grey75", linewidth = 0.6) +
     ggplot2::geom_hline(yintercept = tf(0), linetype = "dashed", colour = "grey70",
@@ -186,7 +193,7 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
                              point.padding = 0.2, min.segment.length = 0,
                              segment.colour = "grey65", segment.size = 0.35,
                              max.overlaps = Inf, seed = 1) +
-    ggplot2::scale_x_continuous(limits = c(-0.02, 0.18), breaks = NULL,
+    ggplot2::scale_x_continuous(limits = c(-0.02, label_x), breaks = NULL,
                                 expand = ggplot2::expansion(mult = c(0, 0))) +
     ggplot2::scale_y_continuous(breaks = tf(breaks_raw), labels = round(breaks_raw, 2),
                                 expand = ggplot2::expansion(mult = c(0.03, 0.03))) +
@@ -200,11 +207,12 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
                    axis.ticks.x = ggplot2::element_blank(),
                    axis.line.x = ggplot2::element_blank(),
                    legend.position = "none",
-                   plot.margin = ggplot2::margin(t = 8, r = label_room, b = 8, l = 4))
+                   plot.margin = ggplot2::margin(t = 8, r = 0, b = 8, l = 4))
 
+  widths <- grid::unit.c(grid::unit(c(5, 0.6), "null"), label_width + grid::unit(8, "pt"))
   patchwork::wrap_plots(A = patchwork::guide_area(), B = p_prc, C = p_bk,
-                        design = "AA\nBC", widths = c(5, 1), heights = c(0.12, 1),
-                        guides = "collect") &
+                        D = patchwork::plot_spacer(), design = "AAA\nBCD", widths = widths,
+                        heights = c(0.12, 1), guides = "collect") &
     ggplot2::theme(legend.position = "top", legend.justification = "center",
                    legend.box.just = "center")
 }

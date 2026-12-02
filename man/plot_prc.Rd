@@ -52,8 +52,10 @@ A 'patchwork' object (print it to draw it).
 every treatment over time, and, in a panel on its right, the weights
 \eqn{b_k} of the taxa with the largest absolute weights. The names of the
 taxa are moved up or down so that they do not overlap, each with a line to
-its weight. Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork'
-and 'viridisLite'.
+its weight, in a column as wide as the longest name (measured with the
+fonts of the device), which a theme added to the plot does not narrow.
+Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork' and
+'viridisLite'.
 }
 \examples{
 \dontshow{if (requireNamespace("ggrepel", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

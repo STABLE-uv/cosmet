@@ -54,9 +54,11 @@
 ## Bug fixes
 
 * `plot_prc()`: the names of the taxa in the panel of weights no longer
-  overlap when their weights are close. They are moved up or down with
-  'ggrepel' (now among the suggested packages), each with a line to its
-  weight, and the right margin grows with the longest name.
+  overlap when their weights are close, and the longest ones are no longer
+  cut on the right. They are moved up or down with 'ggrepel' (now among the
+  suggested packages), each with a line to its weight, in a column as wide
+  as the longest name, measured with the fonts of the device; a theme added
+  to the plot (for example `& theme_bw()`) no longer takes that room away.
 * `plot_noec()` and `plot_mdd()` draw the legend key of every class, also
   of those absent from the data, whose keys were left blank with 'ggplot2'
   3.5.0 or later.
