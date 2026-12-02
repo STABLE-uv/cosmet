@@ -19,5 +19,6 @@ Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
 https://creativecommons.org/licenses/by/4.0/. Cite the article above when
 you use these data.
 
-data/s11_thresholds.rda holds the abundance thresholds of Supplementary Text
-S11 and the factors of the transformation of the Methods of the same article.
+data/amador2024_thresholds.rda holds the abundance thresholds of the criteria
+of the same article (Supplementary Text S11) and the factors of the
+transformation of its Methods.

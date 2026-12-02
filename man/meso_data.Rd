@@ -52,7 +52,7 @@ samples are those with at least one row in \code{data}.}
 
 \item{unit}{Unit of \code{value} (for example \code{"individuals/L"}), or \code{NULL}.
 Used to label results and to convert abundance thresholds; see
-\code{\link[=s11_criteria]{s11_criteria()}}.}
+\code{\link[=amador2024_criteria]{amador2024_criteria()}}.}
 
 \item{concentration_unit}{Unit of the concentrations (for example
 \code{"ug/L"}), or \code{NULL}. Used in labels.}

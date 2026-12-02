@@ -111,17 +111,86 @@ test_that("abundance thresholds are converted between compatible units", {
                "unit of the data is unknown")
 })
 
-test_that("s11_criteria() uses the thresholds of Text S11", {
-  s <- s11_criteria("macroinvertebrates")
+test_that("amador2024_criteria() uses the thresholds of Amador et al. (2024)", {
+  s <- amador2024_criteria("macroinvertebrates")
   expect_s3_class(s, "cosmet_criteria")
   expect_identical(s$min_abundance, 3)
   expect_identical(s$abundance_unit, "individuals/sample")
   expect_true(s$monotonic)
   expect_true(s$pretreatment)
-  expect_identical(s11_criteria("phytoplankton_small")$min_abundance, 100)
-  expect_error(s11_criteria("fish"), "must be one of")
-  expect_error(s11_criteria(), "missing")
+  expect_identical(amador2024_criteria("phytoplankton_small")$min_abundance, 100)
+  expect_error(amador2024_criteria("fish"), "must be one of")
+  expect_error(amador2024_criteria(), "missing")
   expect_snapshot(print(s))
+})
+
+test_that("criterion b takes one threshold per taxon", {
+  micro <- c("Lecane lunaris", "Polyarthra")
+  macro <- c("Ciclopoida", "Chidorus_sp")
+  tests <- test_control(azoxy_zoo(taxa = c(micro, macro)), method = "dunnett")
+  groups <- c(stats::setNames(rep("microzooplankton", 2), micro),
+              stats::setNames(rep("macrozooplankton", 2), macro))
+  crit <- amador2024_criteria(groups)
+  expect_identical(crit$min_abundance, c(`Lecane lunaris` = 10, Polyarthra = 10,
+                                         Ciclopoida = 3, Chidorus_sp = 3))
+  expect_identical(crit$abundance_unit, "individuals/L")
+  expect_identical(crit$communities, groups)
+  expect_snapshot(print(crit))
+  n <- derive_noec(tests, pre_times = -7, criteria = crit)$noec
+  expect_identical(unique(n$threshold[n$taxon %in% micro]), 10)
+  expect_identical(unique(n$threshold[n$taxon %in% macro]), 3)
+  # Ciclopoida, day 35: control mean 3.6 individuals/L, enough for 3, not for 10
+  cic <- n[n$taxon == "Ciclopoida" & n$time == 35, ]
+  expect_equal(cic$mean_for_threshold, 3.6)
+  expect_true(cic$crit_b)
+  stricter <- derive_noec(tests, pre_times = -7, criteria = noec_criteria(
+    min_abundance = c(`Lecane lunaris` = 10, Polyarthra = 10, Ciclopoida = 10, Chidorus_sp = 3)
+  ))$noec
+  expect_false(stricter$crit_b[stricter$taxon == "Ciclopoida" & stricter$time == 35])
+
+  # The same as one call for each community
+  split <- rbind(
+    derive_noec(test_control(azoxy_zoo(taxa = micro), method = "dunnett"), pre_times = -7,
+                criteria = amador2024_criteria("microzooplankton"))$noec,
+    derive_noec(test_control(azoxy_zoo(taxa = macro), method = "dunnett"), pre_times = -7,
+                criteria = amador2024_criteria("macrozooplankton"))$noec
+  )
+  key <- function(z) order(z$taxon, z$time)
+  cols <- c("taxon", "time", "noec_label", "threshold", "mean_for_threshold", "crit_b",
+            "crit_c", "crit_d", "selected")
+  expect_identical(n[key(n), cols, drop = FALSE], split[key(split), cols, drop = FALSE],
+                   ignore_attr = TRUE)
+})
+
+test_that("thresholds per taxon are checked", {
+  tests <- test_control(azoxy_zoo(taxa = c("Polyarthra", "Ciclopoida")), method = "dunnett")
+  expect_error(derive_noec(tests, criteria = noec_criteria(min_abundance = c(Polyarthra = 10))),
+               "no threshold for 1 taxon: 'Ciclopoida'", class = "cosmet_error_input")
+  extra <- noec_criteria(min_abundance = c(Polyarthra = 10, Ciclopoida = 3, Daphnia_sp = 3))
+  res <- derive_noec(tests, criteria = extra)$noec
+  expect_identical(unique(res$threshold[res$taxon == "Ciclopoida"]), 3)
+  expect_error(noec_criteria(min_abundance = c(10, 3)), "named by the taxon",
+               class = "cosmet_error_input")
+  expect_error(noec_criteria(min_abundance = c(Polyarthra = 10, Polyarthra = 3)),
+               "repeats taxa", class = "cosmet_error_input")
+  expect_error(noec_criteria(min_abundance = c(Polyarthra = -1)), "not negative",
+               class = "cosmet_error_input")
+  expect_error(noec_criteria(min_abundance = stats::setNames(10, NA)), "name of its taxon",
+               class = "cosmet_error_input")
+  expect_error(amador2024_criteria(c("microzooplankton", "macrozooplankton")), "named by the taxon",
+               class = "cosmet_error_input")
+  expect_error(amador2024_criteria(c(Polyarthra = "rotifers")), "without thresholds: 'rotifers'",
+               class = "cosmet_error_input")
+  expect_error(amador2024_criteria(c(Polyarthra = "microzooplankton",
+                                     Chironomini = "macroinvertebrates")),
+               "different units", class = "cosmet_error_input")
+  # Thresholds per taxon are converted to the unit of the data too
+  per_ml <- noec_criteria(min_abundance = c(Polyarthra = 0.01, Ciclopoida = 0.003),
+                          abundance_unit = "individuals/mL")
+  n <- derive_noec(tests, criteria = per_ml)$noec
+  expect_equal(unique(n$threshold[n$taxon == "Polyarthra"]), 10)
+  expect_equal(unique(n$threshold[n$taxon == "Ciclopoida"]), 3)
+  expect_snapshot(print(noec_criteria(min_abundance = c(Polyarthra = 10, Ciclopoida = 3))))
 })
 
 test_that("Dunnett NOECs flag concentrations without effect above the LOEC", {

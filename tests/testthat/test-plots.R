@@ -1,5 +1,28 @@
+# Boxes (inches, in the viewport of the panel) of the labels that ggrepel has
+# placed in the plot on the current device; call after print() and
+# grid::grid.force().
+repel_label_boxes <- function() {
+  ls <- grid::grid.ls(print = FALSE, viewports = TRUE, fullNames = FALSE)
+  rows <- grep("^textrepelgrob", ls$name)
+  boxes <- lapply(rows, function(j) {
+    vp <- strsplit(ls$vpPath[j], "::", fixed = TRUE)[[1]][-1]
+    grid::upViewport(0)
+    grid::downViewport(do.call(grid::vpPath, as.list(vp)))
+    label <- grid::grid.get(ls$name[j])
+    data.frame(
+      left = grid::convertX(grid::grobX(label, "west"), "inches", valueOnly = TRUE),
+      right = grid::convertX(grid::grobX(label, "east"), "inches", valueOnly = TRUE),
+      bottom = grid::convertY(grid::grobY(label, "south"), "inches", valueOnly = TRUE),
+      top = grid::convertY(grid::grobY(label, "north"), "inches", valueOnly = TRUE)
+    )
+  })
+  grid::upViewport(0)
+  do.call(rbind, boxes)
+}
+
 test_that("plots are built from the results", {
   skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ggrepel")
   skip_if_not_installed("patchwork")
   d <- azoxy_macro(taxa = c("Chironomini", "Micronecta", "Caenidae", "Cloeon"))
   tw <- test_control(d, method = "williams", n_sim = 9999)
@@ -22,6 +45,7 @@ test_that("plots are built from the results", {
 
 test_that("plot options are checked", {
   skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ggrepel")
   skip_if_not_installed("patchwork")
   d <- azoxy_macro(taxa = c("Chironomini", "Micronecta"))
   prc <- fit_prc(d)
@@ -34,9 +58,48 @@ test_that("plot options are checked", {
                "must be one of")
 })
 
+test_that("the names of the taxa do not overlap in the panel of weights", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ggrepel")
+  skip_if_not_installed("patchwork")
+  # Five taxa with almost the same weight
+  d <- azoxy_macro()
+  prc <- fit_prc(d)
+  p <- plot_prc(prc, min_weight = 0.05)
+  weights <- p[[3]]
+  repel <- vapply(weights$layers, function(l) inherits(l$geom, "GeomTextRepel"), logical(1))
+  expect_identical(sum(repel), 1L)
+  layer <- weights$layers[[which(repel)]]
+  expect_identical(layer$geom_params$direction, "y")
+  expect_identical(layer$geom_params$max.overlaps, Inf)
+  # Every taxon keeps its label, drawn once
+  labelled <- prc$weights[!is.na(prc$weights$bk) & abs(prc$weights$bk) >= 0.05, ]
+  expect_setequal(ggplot2::layer_data(weights, which(repel))$label,
+                  sprintf("%s  (%+.2f)", labelled$taxon, labelled$bk))
+  # Positions of the labels after drawing: no two boxes overlap
+  out <- withr::local_tempfile(fileext = ".pdf")
+  grDevices::pdf(out, width = 7, height = 5)
+  withr::defer(grDevices::dev.off())
+  print(p)
+  grid::grid.force()
+  boxes <- repel_label_boxes()
+  expect_identical(nrow(boxes), nrow(labelled))
+  overlap <- outer(seq_len(nrow(boxes)), seq_len(nrow(boxes)), Vectorize(function(i, j) {
+    i < j && boxes$bottom[i] < boxes$top[j] && boxes$bottom[j] < boxes$top[i] &&
+      boxes$left[i] < boxes$right[j] && boxes$left[j] < boxes$right[i]
+  }))
+  expect_false(any(overlap))
+})
+
 test_that("plots explain how to install a missing package", {
   local_mocked_bindings(is_installed = function(pkg) FALSE)
   d <- azoxy_macro(taxa = c("Chironomini", "Micronecta"))
   expect_error(plot_prc(fit_prc(d)), class = "cosmet_error_missing_package")
   expect_error(plot_timecourse(d, taxa = "Chironomini"), "install.packages")
+})
+
+test_that("plot_prc() names ggrepel when it is missing", {
+  local_mocked_bindings(is_installed = function(pkg) pkg != "ggrepel")
+  d <- azoxy_macro(taxa = c("Chironomini", "Micronecta"))
+  expect_error(plot_prc(fit_prc(d)), "ggrepel", class = "cosmet_error_missing_package")
 })

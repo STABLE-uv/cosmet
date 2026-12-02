@@ -2,7 +2,7 @@
 % Please edit documentation in R/noec.R
 \name{noec_criteria}
 \alias{noec_criteria}
-\alias{s11_criteria}
+\alias{amador2024_criteria}
 \title{Criteria for consistent, treatment-related effects}
 \usage{
 noec_criteria(
@@ -13,12 +13,15 @@ noec_criteria(
   pretreatment = FALSE
 )
 
-s11_criteria(community)
+amador2024_criteria(community)
 }
 \arguments{
-\item{min_abundance}{\code{NULL} (default, criterion b not applied) or the
+\item{min_abundance}{\code{NULL} (default, criterion b not applied), the
 minimum mean abundance (control mean for decreases, mean of the affected
-concentration for increases).}
+concentration for increases) for all the taxa, or a vector with one
+minimum per taxon, named by the taxon (for example
+\code{c(Keratella = 10, Daphnia_sp = 3)}). With one per taxon, every taxon of
+the data needs one; taxa that are not in the data are ignored.}
 
 \item{abundance_unit}{Unit of \code{min_abundance}, or \code{NULL} for the unit of
 the data. When both are known and differ, \code{min_abundance} is converted
@@ -37,21 +40,32 @@ at the pre-treatment samplings (\code{pre_times} of \code{\link[=derive_noec]{de
 
 \item{community}{One of \code{"phytoplankton_large"}, \code{"phytoplankton_small"},
 \code{"microzooplankton"}, \code{"macrozooplankton"} and \code{"macroinvertebrates"}
-(see \link{s11_thresholds}).}
+(see \link{amador2024_thresholds}), for all the taxa; or, for data that mix
+communities with different thresholds (rotifers and crustaceans in the
+zooplankton, or small and large phytoplankton), a vector with the
+community of each taxon, named by the taxon. Their thresholds must share
+a unit.}
 }
 \value{
-An object of class \code{cosmet_criteria}: a list with the arguments
-and \code{source}.
+An object of class \code{cosmet_criteria}: a list with the arguments,
+\code{communities} (the community of each taxon, when \code{amador2024_criteria()}
+gets one per taxon) and \code{source}.
 }
 \description{
 \code{noec_criteria()} collects the criteria that \code{\link[=derive_noec]{derive_noec()}} applies to
-select the effects to report. \code{s11_criteria()} gives the four criteria of
-Supplementary Text S11 of Amador et al. (2024), with the abundance
-threshold of a community from \link{s11_thresholds}.
+select the effects to report. \code{amador2024_criteria()} gives the four
+criteria of Amador et al. (2024), described in their Supplementary Text
+S11, with the abundance thresholds of the communities in
+\link{amador2024_thresholds}.
 }
 \examples{
 noec_criteria(min_abundance = 5, monotonic = TRUE)
-s11_criteria("macroinvertebrates")
+amador2024_criteria("macroinvertebrates")
+
+# Zooplankton: 10 individuals/L for rotifers (microzooplankton) and 3 for
+# cladocerans and copepods (macrozooplankton), in a single call
+amador2024_criteria(c(Keratella = "microzooplankton", Polyarthra = "microzooplankton",
+                      Daphnia_sp = "macrozooplankton", Calanoida = "macrozooplankton"))
 }
 \references{
 Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,

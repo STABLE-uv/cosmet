@@ -13,7 +13,7 @@ transform_response(x, A)
 of the values. No default: van den Brink et al. (2000) choose it from the
 lowest non-zero abundance of the data set (see Brock et al. 2015, p.
 1162); Amador et al. (2024) used 33.3 for phytoplankton, 10 for
-zooplankton and 2 for macroinvertebrates (also in \link{s11_thresholds}).}
+zooplankton and 2 for macroinvertebrates (also in \link{amador2024_thresholds}).}
 }
 \value{
 \code{x} with \code{response = log(A * value + 1)} and

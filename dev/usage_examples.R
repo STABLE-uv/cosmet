@@ -24,10 +24,10 @@ elig <- taxon_eligibility(d, min_control_mean = 3)
 head(elig)
 d <- transform_response(d, A = 2)
 
-# 3. Williams' test by taxon and date, NOECs with the criteria of Text S11, MDD
+# 3. Williams' test by taxon and date, NOECs with the criteria of Amador et al. (2024), MDD
 tw <- test_control(d, method = "williams")
 tw
-noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
 noec
 noec_table(noec, selected = TRUE)
 mdd <- calc_mdd(tw)
@@ -47,7 +47,7 @@ noec_table(cnoec)
 
 # 5. Plots (need ggplot2, patchwork and viridisLite) and export
 if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE) &&
-    requireNamespace("viridisLite", quietly = TRUE)) {
+    requireNamespace("viridisLite", quietly = TRUE) && requireNamespace("ggrepel", quietly = TRUE)) {
   p1 <- plot_prc(prc)
   p2 <- plot_noec(noec)
   p3 <- plot_timecourse(d, taxa = c("Chironomini", "Cloeon"))

@@ -10,6 +10,7 @@ vignette: >
 ```{r, include = FALSE}
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 4.5)
 has_plots <- requireNamespace("ggplot2", quietly = TRUE) &&
+  requireNamespace("ggrepel", quietly = TRUE) &&
   requireNamespace("patchwork", quietly = TRUE) &&
   requireNamespace("viridisLite", quietly = TRUE)
 ```
@@ -83,7 +84,8 @@ restrict them.
 
 Counts are analysed as $\ln(A x + 1)$. Amador et al. (2024) used
 $A = 2$ for macroinvertebrates (33.3 for phytoplankton and 10 for
-zooplankton, also in `s11_thresholds`). The original counts stay in `value`.
+zooplankton, also in `amador2024_thresholds`). The original counts stay in
+`value`.
 
 ```{r}
 d <- transform_response(d, A = 2)
@@ -113,15 +115,15 @@ reproducible; the global random number stream is not changed.
 ## NOECs and consistent effects
 
 `derive_noec()` turns the tests into NOECs and LOECs. With
-`s11_criteria()` it also applies the four criteria of Text S11 of Amador et
-al. (2024) for a consistent, treatment-related effect: (a) a significant
+`amador2024_criteria()` it also applies the four criteria of Amador et al.
+(2024) for a consistent, treatment-related effect: (a) a significant
 effect in a single direction; (b) enough abundance, here at least 3
 individuals per sample in the control mean for decreases; (c) means on the
 original scale that follow the direction of the effect; (d) no effect in
 the same direction before the application (`pre_times`).
 
 ```{r}
-noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
 noec
 ```
 
@@ -143,6 +145,39 @@ noec_table(noec, selected = TRUE)
 The thresholds of criterion b carry their units: those of phytoplankton are
 in cells/mL and are converted if the data are in cells/L; incompatible units
 are an error.
+
+When the data mix communities with different thresholds, criterion b takes
+one per taxon. In Amador et al. (2024) the rotifers (microzooplankton) need
+10 individuals/L and the cladocerans and copepods (macrozooplankton) 3; with
+the community of each taxon, `amador2024_criteria()` applies both in a single
+call (`noec_criteria()` takes a minimum per taxon in the same way). Every
+taxon of the data needs a threshold: the example assigns the rotifers and the
+crustaceans and leaves out the other taxa (*Hydra*, *Vorticella* and the
+ostracods).
+
+```{r}
+zoo <- subset(azoxy, community == "zooplankton" & habitat == "eutrophic_lake")
+rotifers <- c("Brachionus angularis", "Brachionus havanensis", "Cephalodella", "Colurella",
+              "Euchlanis", "Filinia", "Hexarthra", "Keratella", "Lecane luna",
+              "Lecane lunaris", "Lepadella", "Macrochaetus", "Polyarthra", "Synchaeta",
+              "Testudinella", "Trichocerca")
+crustaceans <- c("Bosmina_sp", "Calanoida", "Ceriodaphnia_sp", "Chidorus_sp", "Ciclopoida",
+                 "Coronatella_sp", "Daphnia_sp", "Diaphanosoma", "Kurzia_sp", "Leidigia_sp",
+                 "Macrothrix_sp", "Nauplii", "Pleuroxus_sp", "Scapholeberis_sp",
+                 "Simocephalus_sp")
+groups <- c(stats::setNames(rep("microzooplankton", length(rotifers)), rotifers),
+            stats::setNames(rep("macrozooplankton", length(crustaceans)), crustaceans))
+dz <- meso_data(zoo[zoo$taxon %in% names(groups), ], control = "0", zero_fill = FALSE,
+                mesocosm_col = "tank", time_col = "day", treatment_col = "concentration",
+                concentration_col = "concentration", value_col = "abundance",
+                unit = "individuals/L", concentration_unit = "µg/L")
+dz <- transform_response(dz, A = 10)
+crit_zoo <- amador2024_criteria(groups)
+crit_zoo
+noec_zoo <- derive_noec(test_control(dz, method = "williams"), pre_times = -7,
+                        criteria = crit_zoo)
+noec_table(noec_zoo, selected = TRUE)
+```
 
 ```{r, eval = has_plots, fig.height = 6}
 plot_noec(noec, xlab = "Day")

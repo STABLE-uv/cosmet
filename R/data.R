@@ -42,12 +42,13 @@
 #' head(azoxy[azoxy$abundance > 0, ])
 "azoxy"
 
-#' Thresholds of the criteria of Text S11
+#' Thresholds of the criteria of Amador et al. (2024)
 #'
-#' Abundance thresholds of criterion b, by community, of the criteria for
-#' consistent, treatment-related population effects of Supplementary Text
-#' S11 of Amador et al. (2024), with the factor A of ln(A x + 1) that the
-#' study used for each community. [s11_criteria()] reads this table.
+#' Abundance thresholds of criterion b, by community, of the criteria of
+#' Amador et al. (2024) for consistent, treatment-related population effects
+#' (described in their Supplementary Text S11), with the factor A of
+#' ln(A x + 1) that the study used for each community.
+#' [amador2024_criteria()] reads this table.
 #'
 #' @format A data frame with 5 rows and 4 columns:
 #' \describe{
@@ -68,8 +69,8 @@
 #' coastal wetlands: a mesocosm experiment. *Aquatic Toxicology* 267, 106828.
 #' \doi{10.1016/j.aquatox.2023.106828}
 #' @examples
-#' s11_thresholds
-"s11_thresholds"
+#' amador2024_thresholds
+"amador2024_thresholds"
 
 #' Measured azoxystrobin in the mesocosm experiment
 #'

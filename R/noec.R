@@ -11,7 +11,7 @@
 #'   criterion of consistency with the pre-treatment period uses them.
 #' @param criteria `NULL` (default: an effect is selected when it is
 #'   significant, in a single direction and after the application) or a set
-#'   of criteria from [noec_criteria()] or [s11_criteria()].
+#'   of criteria from [noec_criteria()] or [amador2024_criteria()].
 #'
 #' @return An object of class `meso_noec`, a list with `noec` (a data frame
 #'   with one row per taxon and time, in the order of `x$cells`) and
@@ -43,7 +43,8 @@
 #' a. a significant effect in a single direction;
 #' b. enough abundance: for decreases, the mean of the control; for
 #'    increases, the largest mean of the concentrations with an effect that
-#'    exceed the control, at least `min_abundance`;
+#'    exceed the control, at least `min_abundance` (that of the taxon, when
+#'    the criteria give one per taxon);
 #' c. means on the original scale that follow the direction of the effect
 #'    from the control to the highest concentration (adjacent reversals
 #'    smaller than `monotonic_tol` allowed) and differ at the extremes;
@@ -73,7 +74,7 @@
 #'                unit = "individuals/sample")
 #' d <- transform_response(d, A = 2)
 #' tw <- test_control(d, method = "williams", n_sim = 9999)
-#' noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+#' noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
 #' noec
 #' noec_table(noec)
 derive_noec <- function(x, pre_times = NULL, criteria = NULL) {
@@ -102,7 +103,8 @@ derive_noec <- function(x, pre_times = NULL, criteria = NULL) {
     }
   }
   if (!is.null(criteria) && !inherits(criteria, "cosmet_criteria")) {
-    abort_input("`criteria` must be NULL or the result of noec_criteria() or s11_criteria().")
+    abort_input(paste("`criteria` must be NULL or the result of noec_criteria() or",
+                      "amador2024_criteria()."))
   }
   if (!is.null(criteria) && isTRUE(criteria$pretreatment) && is.null(pre_times)) {
     abort_input(paste(
@@ -111,6 +113,7 @@ derive_noec <- function(x, pre_times = NULL, criteria = NULL) {
     ))
   }
   threshold <- criteria_threshold(criteria, s$unit)
+  check_taxon_thresholds(threshold, unique(x$cells$taxon))
 
   cells <- x$cells
   tests <- x$tests
@@ -120,7 +123,7 @@ derive_noec <- function(x, pre_times = NULL, criteria = NULL) {
   out <- vector("list", nrow(cells))
   for (i in seq_len(nrow(cells))) {
     out[[i]] <- noec_cell(tests[rows_of[[i]], , drop = FALSE], cells$status[i],
-                          cells$reason[i], s, criteria, threshold)
+                          cells$reason[i], s, criteria, threshold_of(threshold, cells$taxon[i]))
   }
   noec <- cbind(cells[c("taxon", "time")], do.call(rbind, out))
   rownames(noec) <- NULL
@@ -294,13 +297,17 @@ format_conc <- function(x) {
 #' Criteria for consistent, treatment-related effects
 #'
 #' `noec_criteria()` collects the criteria that [derive_noec()] applies to
-#' select the effects to report. `s11_criteria()` gives the four criteria of
-#' Supplementary Text S11 of Amador et al. (2024), with the abundance
-#' threshold of a community from [s11_thresholds].
+#' select the effects to report. `amador2024_criteria()` gives the four
+#' criteria of Amador et al. (2024), described in their Supplementary Text
+#' S11, with the abundance thresholds of the communities in
+#' [amador2024_thresholds].
 #'
-#' @param min_abundance `NULL` (default, criterion b not applied) or the
+#' @param min_abundance `NULL` (default, criterion b not applied), the
 #'   minimum mean abundance (control mean for decreases, mean of the affected
-#'   concentration for increases).
+#'   concentration for increases) for all the taxa, or a vector with one
+#'   minimum per taxon, named by the taxon (for example
+#'   `c(Keratella = 10, Daphnia_sp = 3)`). With one per taxon, every taxon of
+#'   the data needs one; taxa that are not in the data are ignored.
 #' @param abundance_unit Unit of `min_abundance`, or `NULL` for the unit of
 #'   the data. When both are known and differ, `min_abundance` is converted
 #'   (`"cells/mL"` and `"cells/L"`; `"individuals/mL"`, `"individuals/L"` and
@@ -314,10 +321,15 @@ format_conc <- function(x) {
 #'   `FALSE`.
 #' @param community One of `"phytoplankton_large"`, `"phytoplankton_small"`,
 #'   `"microzooplankton"`, `"macrozooplankton"` and `"macroinvertebrates"`
-#'   (see [s11_thresholds]).
+#'   (see [amador2024_thresholds]), for all the taxa; or, for data that mix
+#'   communities with different thresholds (rotifers and crustaceans in the
+#'   zooplankton, or small and large phytoplankton), a vector with the
+#'   community of each taxon, named by the taxon. Their thresholds must share
+#'   a unit.
 #'
-#' @return An object of class `cosmet_criteria`: a list with the arguments
-#'   and `source`.
+#' @return An object of class `cosmet_criteria`: a list with the arguments,
+#'   `communities` (the community of each taxon, when `amador2024_criteria()`
+#'   gets one per taxon) and `source`.
 #' @references
 #' Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,
 #' Crettaz Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the
@@ -327,10 +339,15 @@ format_conc <- function(x) {
 #' @export
 #' @examples
 #' noec_criteria(min_abundance = 5, monotonic = TRUE)
-#' s11_criteria("macroinvertebrates")
+#' amador2024_criteria("macroinvertebrates")
+#'
+#' # Zooplankton: 10 individuals/L for rotifers (microzooplankton) and 3 for
+#' # cladocerans and copepods (macrozooplankton), in a single call
+#' amador2024_criteria(c(Keratella = "microzooplankton", Polyarthra = "microzooplankton",
+#'                       Daphnia_sp = "macrozooplankton", Calanoida = "macrozooplankton"))
 noec_criteria <- function(min_abundance = NULL, abundance_unit = NULL, monotonic = FALSE,
                           monotonic_tol = 0, pretreatment = FALSE) {
-  check_number(min_abundance, lower = 0, allow_null = TRUE)
+  min_abundance <- check_thresholds(min_abundance)
   check_string(abundance_unit, allow_null = TRUE)
   if (!is.null(abundance_unit) && is.null(min_abundance)) {
     abort_input("`abundance_unit` needs `min_abundance`.")
@@ -346,17 +363,97 @@ noec_criteria <- function(min_abundance = NULL, abundance_unit = NULL, monotonic
 
 #' @rdname noec_criteria
 #' @export
-s11_criteria <- function(community) {
+amador2024_criteria <- function(community) {
   if (missing(community)) {
-    abort_input(sprintf("`community` is missing: use one of %s.",
-                        format_items(quote_items(cosmet::s11_thresholds$community), max = Inf)))
+    abort_input(sprintf(
+      "`community` is missing: use one of %s.",
+      format_items(quote_items(cosmet::amador2024_thresholds$community), max = Inf)
+    ))
   }
-  check_choice(community, cosmet::s11_thresholds$community)
-  row <- cosmet::s11_thresholds[cosmet::s11_thresholds$community == community, , drop = FALSE]
-  out <- noec_criteria(min_abundance = row$min_abundance, abundance_unit = row$unit,
-                       monotonic = TRUE, monotonic_tol = 0, pretreatment = TRUE)
-  out$source <- sprintf("Amador et al. (2024), Text S11: %s", community)
+  tab <- cosmet::amador2024_thresholds
+  if (is.null(names(community))) {
+    if (is.character(community) && length(community) > 1L) {
+      abort_input(paste(
+        "`community` must be one community for all the taxa, or the community of",
+        "each taxon in a vector named by the taxon, for example",
+        "c(Keratella = \"microzooplankton\", Daphnia_sp = \"macrozooplankton\")."
+      ))
+    }
+    check_choice(community, tab$community)
+    row <- tab[tab$community == community, , drop = FALSE]
+    out <- noec_criteria(min_abundance = row$min_abundance, abundance_unit = row$unit,
+                         monotonic = TRUE, monotonic_tol = 0, pretreatment = TRUE)
+    out$source <- sprintf("Amador et al. (2024): %s", community)
+    return(out)
+  }
+  # One community per taxon
+  if (!is.character(community) || anyNA(community)) {
+    abort_input(paste(
+      "`community` must be one community, or a vector with the community of",
+      "each taxon, named by the taxon."
+    ))
+  }
+  unknown <- setdiff(unique(community), tab$community)
+  if (length(unknown) > 0L) {
+    abort_input(sprintf("`community` has communities without thresholds: %s. Use %s.",
+                        format_items(quote_items(unknown)),
+                        format_items(quote_items(tab$community), max = Inf)))
+  }
+  rows <- match(community, tab$community)
+  units <- unique(tab$unit[rows])
+  if (length(units) > 1L) {
+    abort_input(sprintf(
+      paste(
+        "The communities in `community` have thresholds in different units (%s);",
+        "criterion b needs one unit for all the taxa of the data."
+      ),
+      format_items(units)
+    ))
+  }
+  out <- noec_criteria(min_abundance = stats::setNames(tab$min_abundance[rows], names(community)),
+                       abundance_unit = units, monotonic = TRUE, monotonic_tol = 0,
+                       pretreatment = TRUE)
+  out$communities <- stats::setNames(as.character(community), names(community))
+  out$source <- sprintf("Amador et al. (2024): %s", and_list(unique(as.character(community))))
   out
+}
+
+# "a", "a and b", "a, b and c".
+and_list <- function(x) {
+  if (length(x) <= 1L) return(paste(x, collapse = ""))
+  paste(paste(x[-length(x)], collapse = ", "), "and", x[length(x)])
+}
+
+# Threshold of criterion b: one number for all the taxa, or one per taxon in
+# a vector named by the taxon.
+check_thresholds <- function(x, arg = "min_abundance", call = sys.call(-1)) {
+  if (is.null(x)) return(NULL)
+  if (is.null(names(x))) {
+    if (length(x) > 1L) {
+      abort_input(sprintf(
+        paste(
+          "`%s` must be one number for all the taxa, or one per taxon in a",
+          "vector named by the taxon, for example c(Keratella = 10, Daphnia_sp = 3)."
+        ),
+        arg
+      ), call = call)
+    }
+    check_number(x, lower = 0, arg = arg, call = call)
+    return(as.numeric(x))
+  }
+  if (!is.numeric(x) || length(x) == 0L || !all(is.finite(x) & x >= 0)) {
+    abort_input(sprintf("`%s` must hold numbers that are not negative.", arg), call = call)
+  }
+  taxa <- names(x)
+  if (!all(!is.na(taxa) & nzchar(taxa))) {
+    abort_input(sprintf("Every value of `%s` needs the name of its taxon.", arg), call = call)
+  }
+  dup <- unique(taxa[duplicated(taxa)])
+  if (length(dup) > 0L) {
+    abort_input(sprintf("`%s` repeats taxa: %s.", arg, format_items(quote_items(dup))),
+                call = call)
+  }
+  stats::setNames(as.numeric(x), taxa)
 }
 
 #' @export
@@ -364,8 +461,22 @@ print.cosmet_criteria <- function(x, ...) {
   cat("<cosmet_criteria>", if (identical(x$source, "user")) "given by the user" else x$source)
   cat("\n")
   cat("a. significant effect in a single direction\n")
-  cat(sprintf("b. minimum abundance: %s\n", if (is.null(x$min_abundance)) "not applied" else
-    paste(format(x$min_abundance), if (is.null(x$abundance_unit)) "(unit of the data)" else x$abundance_unit)))
+  unit <- if (is.null(x$abundance_unit)) "(unit of the data)" else x$abundance_unit
+  b <- if (is.null(x$min_abundance)) {
+    "not applied"
+  } else if (is.null(names(x$min_abundance))) {
+    paste(format_conc(x$min_abundance), unit)
+  } else if (!is.null(x$communities)) {
+    comm <- unique(x$communities)
+    value <- format_conc(x$min_abundance[match(comm, x$communities)])
+    value[1L] <- paste(value[1L], unit)
+    n_taxa <- vapply(comm, function(z) sum(x$communities == z), integer(1))
+    and_list(sprintf("%s for %s (%s)", value, comm, count_taxa(n_taxa)))
+  } else {
+    sprintf("from %s to %s %s, one per taxon (%s)", format_conc(min(x$min_abundance)),
+            format_conc(max(x$min_abundance)), unit, count_taxa(length(x$min_abundance)))
+  }
+  cat(sprintf("b. minimum abundance: %s\n", b))
   cat(sprintf("c. monotonic means: %s\n", if (x$monotonic) sprintf("yes (tolerance %s)", format(x$monotonic_tol)) else "not applied"))
   cat(sprintf("d. no effect before the application: %s\n", if (x$pretreatment) "yes" else "not applied"))
   invisible(x)
@@ -391,6 +502,34 @@ criteria_threshold <- function(criteria, data_unit, call = sys.call(-1)) {
   list(value = convert_abundance(criteria$min_abundance, from, data_unit, call = call),
        unit = data_unit)
 }
+
+# With one threshold per taxon, every taxon of the data needs one.
+check_taxon_thresholds <- function(threshold, taxa, call = sys.call(-1)) {
+  if (is.null(threshold) || is.null(names(threshold$value))) return(invisible())
+  lacking <- setdiff(taxa, names(threshold$value))
+  if (length(lacking) > 0L) {
+    abort_input(sprintf(
+      paste(
+        "Criterion b has no threshold for %s: %s. Give one for every taxon in",
+        "`min_abundance` (or in `community` of amador2024_criteria()), or a single value",
+        "for all of them."
+      ),
+      count_taxa(length(lacking)), format_items(quote_items(lacking))
+    ), call = call)
+  }
+  invisible()
+}
+
+# Threshold of criterion b for one taxon.
+threshold_of <- function(threshold, taxon) {
+  if (!is.null(threshold) && !is.null(names(threshold$value))) {
+    threshold$value <- unname(threshold$value[taxon])
+  }
+  threshold
+}
+
+# "1 taxon", "2 taxa".
+count_taxa <- function(n) paste(n, ifelse(n == 1L, "taxon", "taxa"))
 
 # Density units that can be converted into each other: counted thing and
 # volume (litres).

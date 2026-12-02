@@ -1,5 +1,5 @@
 # Data of the package: `azoxy` (counts of the azoxystrobin mesocosm experiment)
-# and `s11_thresholds` (criteria of Supplementary Text S11 of the same study).
+# and `amador2024_thresholds` (thresholds of the criteria of the same study).
 #
 # Source of the counts: inst/extdata/azoxystrobin/ of the R package bmassa
 # (github.com/STABLE-uv/bmassa, commit 05a7ee8, 2026-11-10), written by its
@@ -24,7 +24,7 @@
 # order (data-raw/azoxystrobin.R of bmassa), numbered 1 to 3 by design.csv.
 # Taxon names are as in the workbook (with its spelling), as in bmassa.
 #
-# Thresholds of Text S11 (Supplementary Information of Amador et al. 2024), as
+# Thresholds of the criteria of Amador et al. 2024 (Supplementary Text S11), as
 # used in the analysis script of the article; the factors A of ln(Ax + 1) are
 # those of the Methods of the article.
 #
@@ -74,7 +74,7 @@ rownames(azoxy) <- NULL
 stopifnot(!anyDuplicated(azoxy[c("community", "tank", "day", "taxon")]),
           nrow(azoxy) == 120 * (45 + 34 + 29))
 
-s11_thresholds <- data.frame(
+amador2024_thresholds <- data.frame(
   community = c("phytoplankton_large", "phytoplankton_small", "microzooplankton",
                 "macrozooplankton", "macroinvertebrates"),
   A = c(33.3, 33.3, 10, 10, 2),
@@ -83,4 +83,4 @@ s11_thresholds <- data.frame(
   stringsAsFactors = FALSE
 )
 
-usethis::use_data(azoxy, s11_thresholds, overwrite = TRUE, compress = "xz")
+usethis::use_data(azoxy, amador2024_thresholds, overwrite = TRUE, compress = "xz")

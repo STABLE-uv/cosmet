@@ -9,11 +9,11 @@
       Status of the taxa x times: ok 14, absent 1
       Taxa x times with a significant difference from the control: 3
     Code
-      print(derive_noec(tw, pre_times = -7, criteria = s11_criteria(
+      print(derive_noec(tw, pre_times = -7, criteria = amador2024_criteria(
         "macroinvertebrates")))
     Output
       <meso_noec> from Williams' test (direction: both, alpha = 0.05)
-      Criteria: Amador et al. (2024), Text S11: macroinvertebrates
+      Criteria: Amador et al. (2024): macroinvertebrates
       Status: ok 14, absent 1
       Effects detected: 3; selected: 2
       Selected NOECs (concentration unit of the data):

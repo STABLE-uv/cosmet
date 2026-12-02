@@ -60,8 +60,8 @@ test_that("NOECs reproduce the original script on the azoxystrobin data", {
     hab <- if (h == "W") "eutrophic_lake" else "water_spring"
     d <- azoxy_macro(habitat = hab)
     tw <- test_control(d, method = "williams", step_variance = "reduced")
-    s11 <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
-    expect_same_noec(s11$noec, ref[[paste0(h, "_s11")]])
+    amador <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
+    expect_same_noec(amador$noec, ref[[paste0(h, "_s11")]])
     if (h == "W") {
       expect_same_noec(derive_noec(tw, pre_times = -7)$noec, ref$W_williams)
     }

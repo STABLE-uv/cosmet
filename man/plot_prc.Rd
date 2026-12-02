@@ -44,11 +44,13 @@ A 'patchwork' object (print it to draw it).
 \description{
 \code{plot_prc()} draws the PRC of \code{\link[=fit_prc]{fit_prc()}}: the coefficient \eqn{c_{dt}} of
 every treatment over time, and, in a panel on its right, the weights
-\eqn{b_k} of the taxa with the largest absolute weights. Needs the optional
-packages 'ggplot2' and 'patchwork'.
+\eqn{b_k} of the taxa with the largest absolute weights. The names of the
+taxa are moved up or down so that they do not overlap, each with a line to
+its weight. Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork'
+and 'viridisLite'.
 }
 \examples{
-\dontshow{if (requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
+\dontshow{if (requireNamespace("ggrepel", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}
 macro <- subset(azoxy, community == "macroinvertebrates" & habitat == "eutrophic_lake")
 d <- meso_data(macro, control = "0", zero_fill = FALSE, mesocosm_col = "tank",
                time_col = "day", treatment_col = "concentration",

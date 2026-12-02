@@ -1,13 +1,35 @@
-# s11_criteria() uses the thresholds of Text S11
+# amador2024_criteria() uses the thresholds of Amador et al. (2024)
 
     Code
       print(s)
     Output
-      <cosmet_criteria> Amador et al. (2024), Text S11: macroinvertebrates
+      <cosmet_criteria> Amador et al. (2024): macroinvertebrates
       a. significant effect in a single direction
       b. minimum abundance: 3 individuals/sample
       c. monotonic means: yes (tolerance 0)
       d. no effect before the application: yes
+
+# criterion b takes one threshold per taxon
+
+    Code
+      print(crit)
+    Output
+      <cosmet_criteria> Amador et al. (2024): microzooplankton and macrozooplankton
+      a. significant effect in a single direction
+      b. minimum abundance: 10 individuals/L for microzooplankton (2 taxa) and 3 for macrozooplankton (2 taxa)
+      c. monotonic means: yes (tolerance 0)
+      d. no effect before the application: yes
+
+# thresholds per taxon are checked
+
+    Code
+      print(noec_criteria(min_abundance = c(Polyarthra = 10, Ciclopoida = 3)))
+    Output
+      <cosmet_criteria> given by the user
+      a. significant effect in a single direction
+      b. minimum abundance: from 3 to 10 (unit of the data), one per taxon (2 taxa)
+      c. monotonic means: not applied
+      d. no effect before the application: not applied
 
 # noec_table() lays out one row per taxon and one column per time
 

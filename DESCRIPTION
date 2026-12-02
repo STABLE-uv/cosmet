@@ -44,6 +44,7 @@ Imports:
     withr
 Suggests:
     ggplot2 (>= 3.4.0),
+    ggrepel (>= 0.9.3),
     knitr,
     mvtnorm,
     patchwork (>= 1.1.0),

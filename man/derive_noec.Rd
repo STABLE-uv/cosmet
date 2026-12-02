@@ -15,7 +15,7 @@ criterion of consistency with the pre-treatment period uses them.}
 
 \item{criteria}{\code{NULL} (default: an effect is selected when it is
 significant, in a single direction and after the application) or a set
-of criteria from \code{\link[=noec_criteria]{noec_criteria()}} or \code{\link[=s11_criteria]{s11_criteria()}}.}
+of criteria from \code{\link[=noec_criteria]{noec_criteria()}} or \code{\link[=amador2024_criteria]{amador2024_criteria()}}.}
 }
 \value{
 An object of class \code{meso_noec}, a list with \code{noec} (a data frame
@@ -54,7 +54,8 @@ The criteria (see \code{\link[=noec_criteria]{noec_criteria()}}) are:
 a. a significant effect in a single direction;
 b. enough abundance: for decreases, the mean of the control; for
 increases, the largest mean of the concentrations with an effect that
-exceed the control, at least \code{min_abundance};
+exceed the control, at least \code{min_abundance} (that of the taxon, when
+the criteria give one per taxon);
 c. means on the original scale that follow the direction of the effect
 from the control to the highest concentration (adjacent reversals
 smaller than \code{monotonic_tol} allowed) and differ at the extremes;
@@ -76,7 +77,7 @@ d <- meso_data(macro, control = "0", zero_fill = FALSE, mesocosm_col = "tank",
                unit = "individuals/sample")
 d <- transform_response(d, A = 2)
 tw <- test_control(d, method = "williams", n_sim = 9999)
-noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
 noec
 noec_table(noec)
 }

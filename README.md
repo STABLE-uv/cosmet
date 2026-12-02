@@ -51,9 +51,9 @@ d <- meso_data(
 )
 d <- transform_response(d, A = 2)
 
-# Population NOECs: Williams' test and the criteria of Text S11
+# Population NOECs: Williams' test and the criteria of Amador et al. (2024)
 tw <- test_control(d, method = "williams")
-noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
 noec_table(noec, selected = TRUE)
 #>                       taxon   -7    7   21   35   56
 #> 1               Chironomini <NA> <NA> <NA> <NA>  20↓
@@ -106,7 +106,7 @@ test_prc(prc, n_perm = 499)
 plot_prc(prc, xlab = "Day")
 ```
 
-<img src="man/figures/README-prc-1.png" width="100%" />
+<img src="man/figures/README-prc-1.png" alt="" width="100%" />
 
 The measured azoxystrobin in the same mesocosms: dissipation after each
 application, time-weighted average concentrations and comparison with
@@ -165,7 +165,7 @@ compare_nominal(e)[c("treatment", "application", "after", "pct_nominal", "pct_ad
 | Data      | `meso_data()`                                                             | One row per mesocosm, time and taxon; observed zeros, unknown values and samples not taken are kept apart                                                                                                                                                                                                                            | Whether a taxon without a row is a zero (`zero_fill`, no default); analysed samples (`samples`)                                   |
 | Scale     | `transform_response()`                                                    | ln(A x + 1) (van den Brink et al. 2000)                                                                                                                                                                                                                                                                                              | `A` (no default)                                                                                                                  |
 | Tests     | `test_control()`                                                          | Step-down Williams test (Williams 1971, 1972) with a simulated null distribution, or Dunnett’s test (Dunnett 1955) by numerical integration                                                                                                                                                                                          | `method` (no default), `direction`, `alpha`, `step_variance` (Williams: variance of all groups or of the reduced design), `na_rm` |
-| NOEC      | `derive_noec()`                                                           | LOEC and NOEC per taxon and date; criteria of consistent effects                                                                                                                                                                                                                                                                     | `criteria` (`noec_criteria()`, `s11_criteria()`), `pre_times`                                                                     |
+| NOEC      | `derive_noec()`                                                           | LOEC and NOEC per taxon and date; criteria of consistent effects                                                                                                                                                                                                                                                                     | `criteria` (`noec_criteria()`, `amador2024_criteria()`; abundance threshold for all the taxa or one per taxon), `pre_times`       |
 | MDD       | `calc_mdd()`                                                              | Brock et al. (2015), eq. 2, 5 and 6, and their MDD classes                                                                                                                                                                                                                                                                           | —                                                                                                                                 |
 | Community | `fit_prc()`, `test_prc()`, `community_noec()`                             | PRC (van den Brink and ter Braak 1999) with ‘vegan’; permutations of whole time series; Williams’ test on the first principal component of each date                                                                                                                                                                                 | `scaling`, `orientation`, `n_perm`, `seed`                                                                                        |
 | Exposure  | `meso_exposure()`, `fit_dissipation()`, `calc_twa()`, `compare_nominal()` | One or several applications, the same for all the treatments or a schedule for each; first-order dissipation after each application, by regression of ln C or nonlinear least squares (FOCUS 2014); time-weighted averages by the trapezoidal rule or the fitted curves; measured concentrations as a percentage of the nominal ones | `applications`, `method`, `k_by` (one rate constant per application or for all), `by`, `windows`, `start`, `lag`                  |

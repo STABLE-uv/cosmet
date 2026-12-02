@@ -30,7 +30,7 @@
 #'   samples are those with at least one row in `data`.
 #' @param unit Unit of `value` (for example `"individuals/L"`), or `NULL`.
 #'   Used to label results and to convert abundance thresholds; see
-#'   [s11_criteria()].
+#'   [amador2024_criteria()].
 #' @param concentration_unit Unit of the concentrations (for example
 #'   `"ug/L"`), or `NULL`. Used in labels.
 #' @param applications Times of the applications of the chemical, on the scale
@@ -479,7 +479,7 @@ print.meso_design_check <- function(x, ...) {
 #'   of the values. No default: van den Brink et al. (2000) choose it from the
 #'   lowest non-zero abundance of the data set (see Brock et al. 2015, p.
 #'   1162); Amador et al. (2024) used 33.3 for phytoplankton, 10 for
-#'   zooplankton and 2 for macroinvertebrates (also in [s11_thresholds]).
+#'   zooplankton and 2 for macroinvertebrates (also in [amador2024_thresholds]).
 #'
 #' @return `x` with `response = log(A * value + 1)` and
 #'   `settings$transform = list(method = "log", A = A)`. Applying it again

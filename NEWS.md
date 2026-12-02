@@ -1,5 +1,12 @@
 # cosmet 0.1.0.9000
 
+## Breaking changes
+
+* `s11_criteria()` and `s11_thresholds` are now `amador2024_criteria()` and
+  `amador2024_thresholds`, named after the study that defined the criteria
+  rather than the supplementary text that describes them. The old names are
+  no longer available.
+
 ## New features
 
 * Measured exposure. `meso_exposure()` validates the concentrations measured
@@ -31,6 +38,20 @@
   fitted curves (needs 'ggplot2').
 * `azoxy_exposure`: measured azoxystrobin of the experiment of Amador et al.
   (2024).
+* Criterion b takes one abundance threshold per taxon:
+  `noec_criteria(min_abundance =)` accepts a vector named by the taxon, and
+  `amador2024_criteria()` the community of each taxon. Data that mix
+  communities with different thresholds in Amador et al. (2024), such as
+  rotifers (10 individuals/L) and cladocerans and copepods (3
+  individuals/L), or small and large phytoplankton, are analysed in a
+  single call.
+
+## Bug fixes
+
+* `plot_prc()`: the names of the taxa in the panel of weights no longer
+  overlap when their weights are close. They are moved up or down with
+  'ggrepel' (now among the suggested packages), each with a line to its
+  weight, and the right margin grows with the longest name.
 
 ## Changes with respect to the original scripts
 

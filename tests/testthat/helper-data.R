@@ -131,3 +131,14 @@ meso_schedule <- function(x = make_schedule(), ...) {
   meso_exposure(x$data, control = "control", applications = x$schedule,
                 concentration_col = "nominal_conc", timing_col = "timing", unit = "ug/L", ...)
 }
+
+# Zooplankton of the azoxystrobin experiment (individuals per litre).
+azoxy_zoo <- function(habitat = "eutrophic_lake", taxa = NULL, A = 10) {
+  zoo <- azoxy[azoxy$community == "zooplankton" & azoxy$habitat == habitat, ]
+  if (!is.null(taxa)) zoo <- zoo[zoo$taxon %in% taxa, ]
+  d <- meso_data(zoo, control = "0", zero_fill = FALSE, mesocosm_col = "tank",
+                 time_col = "day", treatment_col = "concentration",
+                 concentration_col = "concentration", value_col = "abundance",
+                 unit = "individuals/L", applications = c(0, 14))
+  transform_response(d, A = A)
+}

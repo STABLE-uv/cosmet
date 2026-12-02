@@ -14,7 +14,7 @@ test_that("the complete workflow runs on the example data", {
   tw <- test_control(d, method = "williams")
   expect_identical(nrow(tw$cells), 145L)
   expect_identical(nrow(tw$tests), 145L * 3L * 2L)
-  noec <- derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates"))
+  noec <- derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates"))
   sel <- noec_table(noec, selected = TRUE)
   # The same four taxa as the original analysis script (which used
   # step_variance = "reduced"; see test-regression.R and
@@ -42,7 +42,7 @@ test_that("print methods are stable", {
   tw <- test_control(d, method = "williams")
   expect_snapshot({
     print(tw)
-    print(derive_noec(tw, pre_times = -7, criteria = s11_criteria("macroinvertebrates")))
+    print(derive_noec(tw, pre_times = -7, criteria = amador2024_criteria("macroinvertebrates")))
   })
 })
 

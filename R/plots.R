@@ -77,8 +77,10 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #'
 #' `plot_prc()` draws the PRC of [fit_prc()]: the coefficient \eqn{c_{dt}} of
 #' every treatment over time, and, in a panel on its right, the weights
-#' \eqn{b_k} of the taxa with the largest absolute weights. Needs the optional
-#' packages 'ggplot2' and 'patchwork'.
+#' \eqn{b_k} of the taxa with the largest absolute weights. The names of the
+#' taxa are moved up or down so that they do not overlap, each with a line to
+#' its weight. Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork'
+#' and 'viridisLite'.
 #'
 #' @param x A `meso_prc` object.
 #' @param min_weight Taxa with an absolute weight of at least this value are
@@ -99,7 +101,7 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #' @return A 'patchwork' object (print it to draw it).
 #' @seealso [fit_prc()].
 #' @export
-#' @examplesIf requireNamespace("ggplot2", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE)
+#' @examplesIf requireNamespace("ggrepel", quietly = TRUE) && requireNamespace("patchwork", quietly = TRUE)
 #' macro <- subset(azoxy, community == "macroinvertebrates" & habitat == "eutrophic_lake")
 #' d <- meso_data(macro, control = "0", zero_fill = FALSE, mesocosm_col = "tank",
 #'                time_col = "day", treatment_col = "concentration",
@@ -110,7 +112,8 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 0.35,
                      colours = NULL, labels = NULL, xlab = "Time", label_size = 3) {
   if (!inherits(x, "meso_prc")) abort_input("`x` must be the result of fit_prc().")
-  check_installed(c("ggplot2", "patchwork", "viridisLite"), "plot principal response curves")
+  check_installed(c("ggplot2", "ggrepel", "patchwork", "viridisLite"),
+                  "plot principal response curves")
   check_number(min_weight, lower = 0)
   check_choice(weight_scale, c("pseudo_log", "linear"))
   check_number(sigma, lower = 0, include_lower = FALSE)
@@ -152,16 +155,22 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
   w$label <- sprintf("%s  (%+.2f)", w$taxon, w$bk)
   breaks_raw <- pretty(range(c(w$bk, 0)), n = 6)
   label_x <- 0.10
+  # Room on the right for the longest label (about 0.55 em per character).
+  label_room <- max(100, ceiling(0.55 * label_size * ggplot2::.pt * max(nchar(w$label))) - 20)
+  # Labels to the right of the axis, moved only up or down so that they do
+  # not overlap (all of them: max.overlaps = Inf), each joined to its weight;
+  # a fixed seed gives the same layout every time.
   p_bk <- ggplot2::ggplot(w, ggplot2::aes(x = 0, y = .data$y)) +
     ggplot2::geom_vline(xintercept = 0, colour = "grey75", linewidth = 0.6) +
     ggplot2::geom_hline(yintercept = tf(0), linetype = "dashed", colour = "grey70",
                         linewidth = 0.5) +
-    ggplot2::geom_segment(ggplot2::aes(x = 0, xend = label_x - 0.006, y = .data$y,
-                                       yend = .data$y),
-                          colour = "grey65", linewidth = 0.35) +
     ggplot2::geom_point(size = 2.4, colour = "black") +
-    ggplot2::geom_text(ggplot2::aes(x = label_x, y = .data$y, label = .data$label),
-                       hjust = 0, vjust = 0.5, size = label_size) +
+    ggrepel::geom_text_repel(ggplot2::aes(label = .data$label), nudge_x = label_x,
+                             direction = "y", hjust = 0, size = label_size,
+                             xlim = c(label_x, Inf), box.padding = 0.12,
+                             point.padding = 0.2, min.segment.length = 0,
+                             segment.colour = "grey65", segment.size = 0.35,
+                             max.overlaps = Inf, seed = 1) +
     ggplot2::scale_x_continuous(limits = c(-0.02, 0.18), breaks = NULL,
                                 expand = ggplot2::expansion(mult = c(0, 0))) +
     ggplot2::scale_y_continuous(breaks = tf(breaks_raw), labels = round(breaks_raw, 2),
@@ -176,7 +185,7 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
                    axis.ticks.x = ggplot2::element_blank(),
                    axis.line.x = ggplot2::element_blank(),
                    legend.position = "none",
-                   plot.margin = ggplot2::margin(t = 8, r = 100, b = 8, l = 4))
+                   plot.margin = ggplot2::margin(t = 8, r = label_room, b = 8, l = 4))
 
   patchwork::wrap_plots(A = patchwork::guide_area(), B = p_prc, C = p_bk,
                         design = "AA\nBC", widths = c(5, 1), heights = c(0.12, 1),
