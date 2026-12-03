@@ -88,10 +88,13 @@ treatment_labels <- function(levels_trt, conc, control, conc_unit, labels = NULL
 #' every treatment over time, and, in a panel on its right, the weights
 #' \eqn{b_k} of the taxa with the largest absolute weights. The names of the
 #' taxa are moved up or down so that they do not overlap, each with a line to
-#' its weight, in a column as wide as the longest name (measured with the
-#' fonts of the device), which a theme added to the plot does not narrow.
-#' Needs the optional packages 'ggplot2', 'ggrepel', 'patchwork' and
-#' 'viridisLite'.
+#' its weight, in a column as wide as the longest name, which a theme added
+#' to the plot does not narrow. The column is measured when the plot is
+#' drawn, with the fonts of the device and the font family, face and size
+#' that the names get then, so that names in another font (for example one
+#' set with `ggplot2::update_geom_defaults()` for the labels of 'ggrepel')
+#' are not cut either. Needs the optional packages 'ggplot2', 'ggrepel',
+#' 'patchwork' and 'viridisLite'.
 #'
 #' @param x A `meso_prc` object.
 #' @param min_weight Taxa with an absolute weight of at least this value are
@@ -173,26 +176,29 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
   breaks_raw <- pretty(range(c(w$bk, 0)), n = 6)
   # The labels start at the right edge of the panel and take a column of
   # their own, as wide as the longest label. Its width is measured when the
-  # plot is drawn, with the fonts of the device, and does not depend on the
-  # theme, so that a theme added to the plot does not cut the labels.
+  # plot is drawn, with the fonts of the device and the font that the labels
+  # get when the plot is built (recorded in `font`), and does not depend on
+  # the theme, so that neither a theme added to the plot nor another font
+  # for the labels cuts them.
   label_x <- 0.10
-  label_width <- grid::grobWidth(grid::textGrob(
-    w$label, x = 0, just = "left", gp = grid::gpar(fontsize = label_size * ggplot2::.pt)
-  ))
+  font <- label_font(label_size)
+  label_width <- label_width_unit(w$label, font)
   # Labels moved only up or down so that they do not overlap (all of them:
   # max.overlaps = Inf), each joined to its weight; a fixed seed gives the
   # same layout every time.
+  labels_layer <- ggrepel::geom_text_repel(ggplot2::aes(label = .data$label), nudge_x = label_x,
+                                           direction = "y", hjust = 0, size = label_size,
+                                           xlim = c(label_x, Inf), box.padding = 0.12,
+                                           point.padding = 0.2, min.segment.length = 0,
+                                           segment.colour = "grey65", segment.size = 0.35,
+                                           max.overlaps = Inf, seed = 1)
+  labels_layer$geom <- text_repel_recording(font)
   p_bk <- ggplot2::ggplot(w, ggplot2::aes(x = 0, y = .data$y)) +
     ggplot2::geom_vline(xintercept = 0, colour = "grey75", linewidth = 0.6) +
     ggplot2::geom_hline(yintercept = tf(0), linetype = "dashed", colour = "grey70",
                         linewidth = 0.5) +
     ggplot2::geom_point(size = 2.4, colour = "black") +
-    ggrepel::geom_text_repel(ggplot2::aes(label = .data$label), nudge_x = label_x,
-                             direction = "y", hjust = 0, size = label_size,
-                             xlim = c(label_x, Inf), box.padding = 0.12,
-                             point.padding = 0.2, min.segment.length = 0,
-                             segment.colour = "grey65", segment.size = 0.35,
-                             max.overlaps = Inf, seed = 1) +
+    labels_layer +
     ggplot2::scale_x_continuous(limits = c(-0.02, label_x), breaks = NULL,
                                 expand = ggplot2::expansion(mult = c(0, 0))) +
     ggplot2::scale_y_continuous(breaks = tf(breaks_raw), labels = round(breaks_raw, 2),
@@ -215,6 +221,70 @@ plot_prc <- function(x, min_weight = 0.25, weight_scale = "pseudo_log", sigma = 
                         heights = c(0.12, 1), guides = "collect") &
     ggplot2::theme(legend.position = "top", legend.justification = "center",
                    legend.box.just = "center")
+}
+
+# Font of the taxon labels of plot_prc(): the device default until the plot is
+# built, when text_repel_recording() records the one that the labels get.
+label_font <- function(label_size) {
+  font <- new.env(parent = emptyenv())
+  font$family <- ""
+  font$fontface <- 1
+  font$fontsize <- label_size * ggplot2::.pt
+  font
+}
+
+# The text geom of 'ggrepel', recording in `font` the font family, face and
+# size of the labels when the plot is built: those of the defaults of the geom
+# (which ggplot2::update_geom_defaults() or the theme may change) and of the
+# fixed aesthetics of the layer. It also gives that font to the grob of the
+# labels: ggrepel places a left-justified label with the width of its text in
+# the font around it (the default of the device), so a label in a wider font
+# would start further right, out of its column.
+text_repel_recording <- function(font) {
+  parent <- ggrepel::GeomTextRepel
+  ggplot2::ggproto(NULL, parent,
+    use_defaults = function(self, data, ...) {
+      out <- ggplot2::ggproto_parent(parent, self)$use_defaults(data, ...)
+      if (is.data.frame(out) && nrow(out) > 0L) {
+        family <- out$family[1L]
+        font$family <- if (is.null(family) || is.na(family)) "" else as.character(family)
+        if (!is.null(out$fontface) && !is.na(out$fontface[1L])) {
+          font$fontface <- out$fontface[1L]
+        }
+        if (!is.null(out$size) && is.finite(out$size[1L])) {
+          font$fontsize <- out$size[1L] * ggplot2::.pt
+        }
+      }
+      out
+    },
+    draw_layer = function(self, data, params, layout, coord) {
+      grobs <- ggplot2::ggproto_parent(parent, self)$draw_layer(data, params, layout, coord)
+      gp <- grid::gpar(fontfamily = font$family, fontface = font$fontface)
+      lapply(grobs, function(g) {
+        if (inherits(g, "gTree")) {
+          g$gp <- if (is.null(g$gp)) gp else
+            structure(utils::modifyList(unclass(g$gp), unclass(gp)), class = "gpar")
+        }
+        g
+      })
+    }
+  )
+}
+
+# Width of the longest label, measured when it is drawn with the font in
+# `font` (an environment, read then).
+label_width_unit <- function(labels, font) {
+  grid::grobWidth(grid::grob(labels = labels, font = font, cl = "cosmet_label_width"))
+}
+
+#' @exportS3Method grid::widthDetails
+widthDetails.cosmet_label_width <- function(x) {
+  font <- x$font
+  gp <- grid::gpar(fontsize = font$fontsize, fontfamily = font$family, fontface = font$fontface)
+  # One grob per label: grid gives a text grob with several labels the width
+  # of the first one, not that of the longest.
+  widths <- lapply(x$labels, function(label) grid::grobWidth(grid::textGrob(label, gp = gp)))
+  do.call(max, widths)
 }
 
 #' Plot the NOECs of every taxon and time

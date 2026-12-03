@@ -11,8 +11,8 @@ occasion) and 7 columns:
 \item{habitat}{\code{"eutrophic_lake"} or \code{"water_spring"} (character).}
 \item{mesocosm}{Number of the mesocosm in the experimental site
 (character, \code{"M01"} to \code{"M24"}). The counts of \link{azoxy} identify the
-mesocosms by treatment and replicate (\code{tank}); the correspondence
-between both numberings is not recorded.}
+mesocosms by treatment and replicate (\code{tank}); \link{azoxy_functions} has
+both.}
 \item{concentration}{Nominal concentration of azoxystrobin (µg/L); 0 in
 the controls.}
 \item{day}{Day relative to the first application.}

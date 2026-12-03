@@ -16,7 +16,9 @@ repel_label_boxes <- function() {
       bottom = grid::convertY(grid::grobY(label, "south"), "inches", valueOnly = TRUE),
       top = grid::convertY(grid::grobY(label, "north"), "inches", valueOnly = TRUE),
       device_right = grid::deviceLoc(grid::grobX(label, "east"), grid::grobY(label, "north"),
-                                     valueOnly = TRUE)$x
+                                     valueOnly = TRUE)$x,
+      device_left = grid::deviceLoc(grid::grobX(label, "west"), grid::grobY(label, "north"),
+                                    valueOnly = TRUE)$x
     )
   })
   grid::upViewport(0)
@@ -144,6 +146,56 @@ test_that("the names of the taxa fit in the figure, also with a theme added", {
     grDevices::dev.off()
     expect_true(length(right) > 0L && all(right <= width))
   }
+})
+
+test_that("the names of the taxa fit in the figure in a wider font", {
+  skip_if_not_installed("ggplot2")
+  skip_if_not_installed("ggrepel")
+  skip_if_not_installed("patchwork")
+  prc <- fit_prc(azoxy_macro())
+  # A font for the labels of ggrepel set as a default of the geom (as a book
+  # may do): the column of the labels is measured with it, and the labels
+  # all start at the edge of the panel (within the 0.02 inches or so that
+  # ggrepel leaves between them in any font; without the fix, labels in a
+  # wider font started up to 0.2 inches further right, the longer the
+  # further).
+  geom <- ggrepel::GeomTextRepel
+  old <- geom$default_aes
+  withr::defer(geom$default_aes <- old)
+  for (family in c("mono", "serif")) {
+    ggplot2::update_geom_defaults(ggrepel::GeomTextRepel, list(family = family))
+    p <- plot_prc(prc)
+    out <- withr::local_tempfile(fileext = ".png")
+    grDevices::png(out, width = 5, height = 4, units = "in", res = 100)
+    print(p)
+    grid::grid.force()
+    boxes <- repel_label_boxes()
+    width <- grDevices::dev.size("in")[1]
+    grDevices::dev.off()
+    expect_true(nrow(boxes) > 0L && all(boxes$device_right <= width), label = family)
+    expect_lt(diff(range(boxes$device_left)), 0.05)
+  }
+})
+
+test_that("the column of the labels is as wide as the longest one", {
+  skip_if_not_installed("ggplot2")
+  labels <- c("Short  (+0.10)", "A much longer name of a taxon  (+1.23)", "Mid name  (-0.50)")
+  out <- withr::local_tempfile(fileext = ".png")
+  grDevices::png(out, width = 5, height = 4, units = "in", res = 100)
+  withr::defer(grDevices::dev.off())
+  font <- label_font(3)
+  width_of <- function(label, family) {
+    grid::convertWidth(grid::grobWidth(grid::textGrob(
+      label, gp = grid::gpar(fontsize = 3 * ggplot2::.pt, fontfamily = family)
+    )), "in", valueOnly = TRUE)
+  }
+  column <- function() grid::convertWidth(label_width_unit(labels, font), "in", valueOnly = TRUE)
+  # Not the width of the first label, which grid gives to a text grob with
+  # several labels
+  expect_equal(column(), max(vapply(labels, width_of, numeric(1), family = "")))
+  # The font recorded when the plot is built is the one measured
+  font$family <- "mono"
+  expect_equal(column(), max(vapply(labels, width_of, numeric(1), family = "mono")))
 })
 
 test_that("plots explain how to install a missing package", {

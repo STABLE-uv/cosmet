@@ -1,0 +1,291 @@
+---
+title: "Structural equation models of other designs: several stressors, delays and periods"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Structural equation models of other designs}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 5.5)
+has_lavaan <- requireNamespace("lavaan", quietly = TRUE)
+has_pw <- requireNamespace("piecewiseSEM", quietly = TRUE) &&
+  requireNamespace("nlme", quietly = TRUE)
+has_plots <- requireNamespace("ggplot2", quietly = TRUE)
+```
+
+`vignette("sem")` builds the structural equation model (SEM) of a series of
+concentrations of one fungicide. The same functions fit the models of other
+designs: several stressors in a factorial design (for example an insecticide
+and three temperature regimes, as Hermann et al. 2024), groups made with any
+rule, effects that take time to reach the next group, and periods of the
+experiment compared with each other. This vignette shows them with
+`multistress`, a simulated experiment whose true effects are known, so that
+the estimates can be compared with the truth.
+
+```{r}
+library(cosmet)
+```
+
+## Data
+
+`multistress` has the counts of the phytoplankton, the zooplankton and the
+macroinvertebrates of 24 mesocosms: an insecticide (0 or 1 µg/L) and three
+temperature regimes (ambient, elevated and heatwaves) in six treatments,
+sampled on days -7 to 56. The stressors act from day 0 to day 28; then the
+mesocosms recover. `multistress_functions` has the leaf-litter
+decomposition of each sample.
+
+```{r}
+stressors <- unique(multistress[c("treatment", "insecticide", "temperature")])
+stressors <- stressors[order(stressors$temperature, stressors$insecticide), ]
+stressors
+```
+
+The treatments are labels, not a series of concentrations, so `meso_data()`
+needs no `concentration_col`:
+
+```{r}
+communities <- c("phytoplankton", "zooplankton", "macroinvertebrates")
+counts <- lapply(stats::setNames(communities, communities), function(cm) {
+  d <- subset(multistress, community == cm)
+  meso_data(d, control = "C", zero_fill = FALSE, unit = unique(d$unit))
+})
+decomposition <- meso_data(multistress_functions, taxon_col = "endpoint", control = "C",
+                           zero_fill = FALSE, unit = "g/day")
+```
+
+## Groups
+
+`assign_groups()` takes one rule per community: the whole community as one
+group, size classes, the main type of the diet (for diet profiles such as
+those of 'bwebs') or a column of traits. Here the phytoplankton is one group,
+the zooplankton is split by the mass of its taxa and the macroinvertebrates
+go to their functional feeding group, a column of `multistress_traits`:
+
+```{r}
+rules <- list(
+  phytoplankton = rule_community("phytoplankton"),
+  zooplankton = rule_size(breaks = 0.005, labels = c("microzooplankton", "macrozooplankton")),
+  macroinvertebrates = rule_trait("ffg"))
+groups <- assign_groups(multistress_traits, rules)
+table(groups$group, groups$basis)
+totals <- group_totals(counts, groups, measure = "abundance")
+```
+
+A table of taxa and groups made by hand works the same way: `group_totals()`
+needs only the columns `community`, `taxon` and `group`.
+
+## Stressors and their interactions
+
+The stressors come as a table with one row per treatment (`stressors`
+above). A numeric column
+stays as it is; a text column or a factor becomes one indicator per level
+but the first, the reference: here `temperature_elevated` and
+`temperature_heatwave`, against the ambient temperature. With two stressors,
+`sem_data()` asks whether their interactions enter the model: `TRUE` adds the
+product of the insecticide with each indicator.
+
+```{r}
+sd21 <- sem_data(list(totals, decomposition), exposure = stressors, interactions = TRUE,
+                 times = 21, A = c(phytoplankton = 1, microzooplankton = 1,
+                                   macrozooplankton = 1, grazers = 1, shredders = 1,
+                                   collectors = 1, predators = 1, decomposition = NA))
+sd21
+```
+
+The counts are transformed with \(\ln(x + 1)\) and the decomposition is left
+as it is. On the log scale, effects that add up multiply on the scale of the
+counts: a product of stressors measures the departure from multiplicative
+effects (Schäfer and Piggott 2018).
+
+## A model of one sampling day
+
+Day 21 is in the middle of the heatwaves. As Hermann et al. (2024), the model
+writes a hypothesis: the insecticide affects the arthropods (the
+macrozooplankton and the shredders), the temperature affects the plankton
+and the decomposition, the two stressors interact on the arthropods, the
+macrozooplankton grazes the phytoplankton and competes with the
+microzooplankton, and the shredders break down the litter. `direct` gives the
+direct effects of the stressors (the name of a categorical stressor stands
+for its indicators); the food-web paths come from `links`, here from the top
+down:
+
+```{r, eval = has_lavaan}
+responses <- c("phytoplankton", "microzooplankton", "macrozooplankton", "shredders",
+               "decomposition")
+direct <- rbind(
+  data.frame(from = "insecticide", to = c("macrozooplankton", "shredders")),
+  data.frame(from = "temperature",
+             to = c("phytoplankton", "microzooplankton", "macrozooplankton",
+                    "decomposition")),
+  expand.grid(from = c("insecticide_x_temperature_elevated",
+                       "insecticide_x_temperature_heatwave"),
+              to = c("macrozooplankton", "shredders"), stringsAsFactors = FALSE))
+links <- data.frame(resource = "phytoplankton", consumer = "macrozooplankton")
+others <- data.frame(from = c("macrozooplankton", "shredders"),
+                     to = c("microzooplankton", "decomposition"))
+top_down <- sem_model(sd21, structure = "foodweb", links = links, direction = "top_down",
+                      direct = direct, paths = others, responses = responses)
+fit_td <- fit_sem(top_down, engine = "lavaan")
+fit_td
+```
+
+Hermann et al. (2024) tested the direction of their paths against the
+reversed one. `compare_sem()` sets models of the same variables and samples
+side by side; here, with the phytoplankton feeding the macrozooplankton
+instead:
+
+```{r, eval = has_lavaan}
+bottom_up <- sem_model(sd21, structure = "foodweb", links = links, direction = "bottom_up",
+                       direct = direct, paths = others, responses = responses)
+fit_bu <- fit_sem(bottom_up, engine = "lavaan")
+compare_sem(top_down = fit_td, bottom_up = fit_bu)[
+  , c("model", "chisq", "df", "p_value", "cfi", "aic", "delta_aic", "weight")]
+```
+
+The bottom-up model cannot explain why the insecticide, which does not touch
+the algae, raises the phytoplankton: the top-down model can, through the
+grazers it removes. Neither fits well, because in the simulation the grazing
+acts on the phytoplankton of the next sample (see *Effects with a delay*).
+
+### Effects of each combination of stressors
+
+`sem_scenarios()` gives the effect of changing the stressors from the control
+to the values of each scenario, split into direct and indirect effects and,
+when the combination includes a product, into the part of each stressor
+(`main`) and that of their interaction:
+
+```{r, eval = has_lavaan}
+scenarios <- data.frame(scenario = c("insecticide", "heatwave", "both"),
+                        insecticide = c(1, 0, 1),
+                        temperature = c("ambient", "heatwave", "heatwave"))
+sc <- sem_scenarios(fit_td, scenarios, to = c("macrozooplankton", "phytoplankton"))
+sc[, c("scenario", "to", "effect", "estimate", "lower", "upper")]
+```
+
+In the simulation, each sample the insecticide lowers the macrozooplankton
+by 1.2 on the log scale, the heatwaves by 0.6 and both together by 0.6 more,
+and half of each deficit persists to the next sample: by day 21 the expected
+differences are about -2.1, -1.05 and -1.05. The effect of the insecticide
+under heatwaves is the scenario with both against the heatwave alone (a
+conditional effect; Preacher et al. 2007):
+
+```{r, eval = has_lavaan}
+sem_scenarios(fit_td, scenarios[3, ], reference = scenarios[2, -1],
+              to = "macrozooplankton")[, c("effect", "estimate", "lower", "upper")]
+```
+
+With 24 mesocosms, the interaction is estimated with a wide interval.
+
+## Effects with a delay
+
+A grazer eats the algae that would have grown by the next sample. `lags` in
+`sem_data()` adds the value of a variable in the previous sample of the same
+mesocosm (`macrozooplankton_lag1`), and `lag = 1` in `sem_model()` sends the
+food-web paths from the earlier sample of the cause to the current one of the
+effect. With `autoregressive = TRUE` each group also depends on its own
+earlier value; without it, the delayed paths carry the persistence of the
+groups too. Four samples per mesocosm (days 7 to 28) need `repeated`: with
+piecewiseSEM, a random intercept for each mesocosm.
+
+```{r, eval = has_pw}
+sd_lag <- sem_data(totals, exposure = stressors, interactions = TRUE,
+                   lags = list(macrozooplankton = 1, phytoplankton = 1),
+                   times = c(7, 14, 21, 28), A = 1)
+zoo <- c("phytoplankton", "microzooplankton", "macrozooplankton")
+grazing <- sem_model(sd_lag, structure = "foodweb",
+                     links = data.frame(resource = "phytoplankton",
+                                        consumer = "macrozooplankton"),
+                     direction = "top_down", lag = 1, autoregressive = TRUE,
+                     paths = others[1, ], responses = zoo)
+fit_lag <- fit_sem(grazing, engine = "piecewiseSEM", repeated = "random")
+fit_lag
+```
+
+The coefficient of `macrozooplankton_lag1` on the phytoplankton is the
+grazing (true value -0.5 on the log scale):
+
+```{r, eval = has_pw}
+co <- fit_lag$coefficients
+co[co$from == "macrozooplankton_lag1", c("from", "to", "estimate", "std_error", "p_value")]
+```
+
+```{r, eval = has_pw && has_plots, fig.height = 6, fig.alt = "Path diagram with the stressors at the bottom, the macrozooplankton and phytoplankton of the previous sample in the middle and the current phytoplankton, microzooplankton and macrozooplankton on top: the earlier macrozooplankton lowers the phytoplankton, and the insecticide lowers the macrozooplankton"}
+plot_sem(fit_lag)
+```
+
+The insecticide now raises the phytoplankton through the macrozooplankton
+of the earlier sample:
+
+```{r, eval = has_pw}
+sem_scenarios(fit_lag, scenarios[1, ], to = "phytoplankton")[
+  , c("effect", "estimate", "lower", "upper")]
+```
+
+## Periods of the experiment
+
+The same model can be fitted to each period, with `by` in `sem_data()` (here a
+table by sampling day) and `group` in `fit_sem()`. `differences` tests whether
+each regression differs between the groups:
+
+```{r, eval = has_lavaan}
+period <- data.frame(time = c(-7, 7, 14, 21, 28, 42, 56),
+                     period = c("before", "exposure", "exposure", "exposure", "exposure",
+                                "recovery", "recovery"))
+sd_per <- sem_data(totals, exposure = stressors, interactions = FALSE, by = period,
+                   times = c(7, 14, 21, 28, 42, 56), A = 1)
+inverts <- sem_model(sd_per, structure = "foodweb",
+                     links = data.frame(resource = c("grazers", "collectors"),
+                                        consumer = "predators"),
+                     direction = "bottom_up",
+                     responses = c("grazers", "shredders", "collectors", "predators"))
+fit_per <- fit_sem(inverts, engine = "lavaan", repeated = "ignore", group = "period")
+fit_per
+d <- fit_per$differences
+d[d$from == "insecticide", ]
+```
+
+The effect of the insecticide on the shredders, strong during the exposure,
+fades in the recovery. `sem_effects()` and `sem_scenarios()` take the
+multigroup fit and give the effects in each period; `plot_sem()` draws one
+group (`fit_per$fits$recovery`). With `repeated = "ignore"`, the samples of
+the same mesocosm count as independent: the tests are too optimistic, and
+`repeated = "random"` with piecewiseSEM is the alternative.
+
+## Choices
+
+* **The stressors.** Indicators for the levels of a categorical stressor keep
+  the regimes apart (elevated temperature and heatwaves can act differently);
+  a numeric column (the mean warming, a measured concentration) assumes a
+  straight-line effect.
+* **Interactions.** `interactions` has no default with two or more
+  stressors. On the scale of \(\ln(x + 1)\) a product measures the departure
+  from multiplicative effects; on the raw scale, from additive ones.
+* **Delays and persistence.** A delayed path needs the lag of its cause; with
+  `autoregressive = FALSE` the delayed paths also carry the persistence of
+  the groups.
+* **Comparing models.** AIC compares models of the same variables and
+  samples; a difference below about 2 does not favour either (Burnham and
+  Anderson 2002).
+
+## References
+
+Burnham KP, Anderson DR (2002). *Model Selection and Multimodel Inference: A
+Practical Information-Theoretic Approach*, 2nd edition. Springer, New York.
+https://doi.org/10.1007/b97636
+
+Hermann M, Polazzo F, Cherta L, Crettaz-Minaglia M, García-Astillero A,
+Peeters ETHM, Rico A, Van den Brink PJ (2024). Combined stress of an
+insecticide and heatwaves or elevated temperature induce community and food
+web effects in a Mediterranean freshwater ecosystem. *Water Research* 260,
+121903. https://doi.org/10.1016/j.watres.2024.121903
+
+Preacher KJ, Rucker DD, Hayes AF (2007). Addressing moderated mediation
+hypotheses: theory, methods, and prescriptions. *Multivariate Behavioral
+Research* 42, 185–227. https://doi.org/10.1080/00273170701341316
+
+Schäfer RB, Piggott JJ (2018). Advancing understanding and prediction in
+multiple stressor research through a mechanistic basis for null models.
+*Global Change Biology* 24, 1817–1826. https://doi.org/10.1111/gcb.14073

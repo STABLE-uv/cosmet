@@ -1,15 +1,19 @@
 The code of cosmet is under the MIT licence (file LICENSE). The data in
-data/azoxy.rda and data/azoxy_exposure.rda come from another source, under
-their own licence. data/water_sediment.rda is simulated (script
-data-raw/water_sediment.R of the source repository) and is under the MIT
-licence of the package.
+data/azoxy.rda, data/azoxy_exposure.rda and data/azoxy_functions.rda come
+from another source, under their own licence, and data/azoxy_traits.rda and
+data/azoxy_links.rda are derived from them and from other data (see below).
+data/water_sediment.rda, data/multistress.rda, data/multistress_traits.rda
+and data/multistress_functions.rda are simulated (scripts
+data-raw/water_sediment.R and data-raw/multistress.R of the source
+repository) and are under the MIT licence of the package.
 
-data/azoxy.rda, data/azoxy_exposure.rda (and the files in
-data-raw/azoxystrobin/ of the source repository)
+data/azoxy.rda, data/azoxy_exposure.rda, data/azoxy_functions.rda (and the
+files in data-raw/azoxystrobin/ of the source repository)
 --------------------------------------------------------------------------
 
-Counts of phytoplankton, zooplankton and macroinvertebrates, and measured
-concentrations of azoxystrobin, of the mesocosm experiment of:
+Counts of phytoplankton, zooplankton and macroinvertebrates, measured
+concentrations of azoxystrobin, and organic matter decomposition, periphyton
+colonisation and macrophyte growth, of the mesocosm experiment of:
 
   Amador P, Vega C, Navarro Pacheco NI, Moratalla-Lopez J, Palacios J,
   Crettaz Minaglia MC, Lopez I, Diaz M, Rico A (2024). Effects of the
@@ -23,7 +27,30 @@ you use these data.
 
 data/amador2024_thresholds.rda holds the abundance thresholds of the criteria
 of the same article (Supplementary Text S11) and the factors of the
-transformation of its Methods.
+transformation of its Methods. data/amador2024_groups.rda holds the
+trophic groups of the structural equation model of the same article.
+
+data/azoxy_traits.rda, data/azoxy_links.rda
+-------------------------------------------
+
+Derived from the taxa of data/azoxy.rda (CC BY 4.0, above) with the R
+packages bmassa 0.7.0 and bwebs 0.8.0 (MIT; https://github.com/STABLE-uv),
+by the script data-raw/azoxy_traits.R of the source repository:
+
+* the typical masses come from the reference data of bmassa, with its
+  classification of the taxa of this experiment in the Catalogue of Life;
+* the diet profiles and the potential trophic links come from the registry
+  of Gray et al. (2015), distributed by its authors under CC0 1.0 (Zenodo,
+  doi:10.5281/zenodo.13751), and from a registry derived from the GlobAL
+  daTabasE of traits and food Web Architecture (GATEWAy) version 1.0 (Brose
+  U, et al. 2019, Predator traits determine food-web architecture across
+  ecosystems, Nature Ecology & Evolution 3, 919-927; iDiv Data Repository,
+  dataset 283), distributed under the Creative Commons Attribution 4.0
+  International licence (CC BY 4.0), as shipped with bwebs.
+
+These derived tables are distributed under CC BY 4.0: cite Amador et al.
+(2024), Gray et al. (2015, Food Webs 5, 11-20,
+https://doi.org/10.1016/j.fooweb.2015.09.001) and Brose et al. (2019).
 
 Data of other packages that cosmet does not include
 ---------------------------------------------------

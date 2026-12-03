@@ -9,6 +9,72 @@
 
 ## New features
 
+* Structural equation models (SEM) and path analysis of the effects on the
+  community, as in Amador et al. (2024), for any design:
+  * `assign_groups()` puts the taxa in groups with one rule per community:
+    the whole community (`rule_community()`), size classes (`rule_size()`,
+    for example the individual masses of 'bmassa'), the main type of the
+    diet (`rule_diet()`, for example the diet profiles of 'bwebs') or a
+    column of traits (`rule_trait()`, for example functional feeding groups),
+    with groups given by hand; `amador2024_rules()` gives the trophic groups
+    of the article (phytoplankton, micro- and macrozooplankton, herbivores,
+    detritivores and predators);
+  * `group_totals()` adds up the abundance or the biomass of each group by
+    sample, from one or several communities;
+  * `group_links()` summarises a food web among taxa (such as the metaweb of
+    'bwebs') as links between groups;
+  * `sem_data()` builds the table of the model: group totals, other measured
+    variables (such as functional endpoints), the stressors (the nominal
+    concentration, or several stressors by treatment, mesocosm, sample or
+    time, numeric or categorical, as in factorial designs) and covariates,
+    with the transformation ln(A x + 1); `interactions` adds products of
+    stressors (no default with two or more), `lags` the values of earlier
+    samples and `by` a grouping for multigroup fits;
+  * `sem_model()` writes the paths: the saturated model of the article, a
+    model whose paths among groups follow the trophic links (top-down or
+    bottom-up, at the same time or with a delay, with autoregressive paths),
+    with the direct effects of all the stressors or of those of the
+    hypothesis (`direct`), or any paths; it checks that the regressions are
+    acyclic and gives the degrees of freedom;
+  * `fit_sem()` fits the model with 'lavaan' (maximum likelihood, the indices
+    of fit of the article, standard errors robust to the repeated samples of
+    a mesocosm with `repeated = "cluster"`) or 'piecewiseSEM' (one regression
+    per response, random intercepts by mesocosm with `repeated = "random"`,
+    tests of directed separation); `summary()` gives the tables. With
+    `group`, it fits the model to each group (for example habitats or
+    periods) and tests the equality of each regression between groups (and,
+    with lavaan, of all of them);
+  * `prune_sem()` removes the regressions that are not significant, one at a
+    time, from a saturated model;
+  * `sem_effects()` gives the direct effects, the effect along each indirect
+    path and the total indirect and total effects, unstandardized and
+    standardized, with Monte Carlo confidence intervals;
+  * `sem_scenarios()` gives the effect of each combination of stressors (for
+    example insecticide and heatwave against the control), split into
+    direct and indirect effects and into the part of the stressors and that
+    of their interaction, and conditional effects of one stressor at a level
+    of another;
+  * `compare_sem()` sets the fit, AIC and Akaike weights of several models
+    of the same data side by side (for example top-down against bottom-up);
+  * `plot_sem()` draws the path diagram, in the style of Figure 7 of the
+    article (needs 'ggplot2');
+  * `amador2024_paths()` gives the paths of the final model of the article;
+    with the data of the package it gives its fit (chi-squared 27.44, 19
+    degrees of freedom) and its standardized coefficients.
+  'lavaan', 'piecewiseSEM' and 'nlme' are suggested packages. New vignettes:
+  `vignette("sem")` and `vignette("sem-designs")`.
+* New data: `amador2024_groups` (the trophic groups of the model of Amador et
+  al. 2024, recovered from the table of the model), `azoxy_functions`
+  (decomposition, periphyton colonisation and macrophyte growth of the
+  azoxystrobin experiment, CC BY 4.0), `azoxy_traits` (masses from 'bmassa'
+  0.7.0 and diets from 'bwebs' 0.8.0 of the taxa of `azoxy`) and
+  `azoxy_links` (the potential trophic links among them from 'bwebs'), and
+  `multistress`, `multistress_traits` and `multistress_functions`, a
+  simulated factorial experiment of an insecticide and three temperature
+  regimes with known effects (MIT).
+* `azoxy_functions` gives the number of each mesocosm (as in
+  `azoxy_exposure`) and its treatment and replicate (as in `azoxy`), so that
+  the measured exposure can be joined to the counts.
 * Measured exposure. `meso_exposure()` validates the concentrations measured
   in each mesocosm and assigns every sample to the application it follows;
   samples taken on the day of an application are marked as taken before or
@@ -94,8 +160,12 @@
   overlap when their weights are close, and the longest ones are no longer
   cut on the right. They are moved up or down with 'ggrepel' (now among the
   suggested packages), each with a line to its weight, in a column as wide
-  as the longest name, measured with the fonts of the device; a theme added
-  to the plot (for example `& theme_bw()`) no longer takes that room away.
+  as the longest name, measured when the plot is drawn with the fonts of
+  the device and the font of the names; a theme added to the plot (for
+  example `& theme_bw()`) no longer takes that room away, and names in a
+  font wider than the default of the device (for example one set with
+  `ggplot2::update_geom_defaults()` for 'ggrepel') are not cut either and
+  all start at the edge of the panel.
 * `plot_noec()` and `plot_mdd()` draw the legend key of every class, also
   of those absent from the data, whose keys were left blank with 'ggplot2'
   3.5.0 or later.

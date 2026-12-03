@@ -1,0 +1,374 @@
+---
+title: "Structural equation models: direct and indirect effects"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Structural equation models: direct and indirect effects}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 5)
+has_lavaan <- requireNamespace("lavaan", quietly = TRUE)
+has_pw <- requireNamespace("piecewiseSEM", quietly = TRUE) &&
+  requireNamespace("nlme", quietly = TRUE)
+has_plots <- requireNamespace("ggplot2", quietly = TRUE)
+```
+
+A chemical that kills the grazers of a mesocosm can make the algae grow: an
+indirect effect, carried by the food web. The tests of each taxon against the
+control and the principal response curves show where the communities changed,
+but not through which paths. Structural equation models (SEM) write those
+paths as a set of regressions and estimate how much of the effect of the
+exposure on each group is direct and how much goes through other groups.
+
+Amador et al. (2024) fitted such a model to their azoxystrobin experiment
+with the R package 'lavaan': six trophic groups and three functional
+endpoints, the azoxystrobin concentration and the habitat (eutrophic lake or
+water spring). This vignette reproduces their model and then builds one from
+the food web, with the sizes and diets of the taxa estimated by the R
+packages 'bmassa' and 'bwebs'.
+
+```{r}
+library(cosmet)
+```
+
+## Data
+
+The counts of the three communities are in `azoxy` and the functional
+endpoints (organic matter decomposition, periphyton colonisation and
+macrophyte growth) in `azoxy_functions`. Each goes into its own `meso_data()`
+object, with its unit:
+
+```{r}
+community <- function(name, unit) {
+  meso_data(subset(azoxy, community == name), mesocosm_col = "tank", time_col = "day",
+            treatment_col = "concentration", concentration_col = "concentration",
+            value_col = "abundance", control = "0", zero_fill = FALSE, unit = unit,
+            applications = c(0, 14))
+}
+communities <- list(phytoplankton = community("phytoplankton", "cells/mL"),
+                    zooplankton = community("zooplankton", "individuals/L"),
+                    macroinvertebrates = community("macroinvertebrates",
+                                                   "individuals/sample"))
+functions <- meso_data(azoxy_functions, mesocosm_col = "tank", time_col = "day",
+                       treatment_col = "concentration", concentration_col = "concentration",
+                       taxon_col = "endpoint", control = "0", zero_fill = FALSE,
+                       applications = c(0, 14))
+```
+
+The habitat is a covariate of each mesocosm, coded 1 for the eutrophic lake
+and 0 for the water spring:
+
+```{r}
+habitat <- unique(azoxy[c("tank", "habitat")])
+lake <- data.frame(mesocosm = habitat$tank,
+                   lake = as.numeric(habitat$habitat == "eutrophic_lake"))
+```
+
+## Trophic groups
+
+The article does not list the taxa of each group. `amador2024_groups` has them,
+recovered from the totals of the table of its model:
+
+```{r}
+table(amador2024_groups$community, amador2024_groups$group)
+```
+
+The microzooplankton are the rotifers, the copepod nauplii, *Hydra* and the
+ciliate *Vorticella*; the macrozooplankton, the cladocerans, copepods and
+ostracods. Among the macroinvertebrates, only the shrimp *Dugastella
+valentina* and the amphipod *Echinogammarus* were detritivores and the
+predators were the dragonflies, damselflies, water beetles, *Notonecta* and
+Gerridae; every other taxon counted as a herbivore.
+
+`assign_groups()` gives these groups from the traits of the taxa instead,
+with the rules of `amador2024_rules()`: the zooplankton by size, and the
+macroinvertebrates by the type of resource that makes the largest part of
+their diet. `azoxy_traits` has the typical
+mass of an individual of each taxon (from 'bmassa') and its diet profile
+(from 'bwebs'). In wet mass, the largest rotifer (*Euchlanis*, 0.002 mg) and
+the smallest cladoceran (*Pleuroxus*, 0.015 mg) leave a gap, and 0.005 mg
+separates them. *Vorticella* has no mass and is given its group by hand:
+
+```{r}
+groups <- assign_groups(azoxy_traits, amador2024_rules(size_threshold = 0.005, min_share = 0),
+                        manual = data.frame(community = "zooplankton", taxon = "Vorticella",
+                                            group = "microzooplankton"))
+table(groups$group, groups$basis)
+```
+
+The groups from the traits differ from those of the article for a few taxa:
+
+```{r}
+m <- merge(groups, amador2024_groups, by = c("community", "taxon"), suffixes = c("", "_2024"))
+m <- m[m$group != m$group_2024, c("taxon", "group_2024", "group", "animal", "plant", "detritus")]
+m[order(m$group_2024, m$taxon), ]
+```
+
+*Hydra* is larger than the cladocerans. Leeches, water mites, *Hydroglyphus*,
+the water boatmen (Corixidae and *Micronecta*) and Tipulidae have animals as
+the largest part of their diet, and Lumbriculidae and two groups of
+chironomids (Orthocladiinae and Tanytarsini), detritus. *Echinogammarus* and
+*Dugastella* have mixed diets in the registries of 'bwebs', with animals as
+their largest share: `min_share` can leave such taxa without a group (for
+example `min_share = 2/3`), to be given by hand in `manual`. On the other
+hand, the diet of plants that 'bwebs' gives to the planarian *Dugesia* is
+doubtful. These choices change the totals of the groups, so they are part of
+the hypothesis of the model.
+
+## The model of Amador et al. (2024)
+
+`group_totals()` adds up the abundance of the taxa of each group in each
+sample, and `sem_data()` joins the totals, the endpoints and the covariate on
+days 7 and 21, transformed with \(\ln(x + 1)\) as in the article. The nominal
+concentration, in µg/L and linear scale, is the exposure:
+
+```{r}
+totals <- group_totals(communities, amador2024_groups, measure = "abundance")
+sd24 <- sem_data(list(totals, functions), covariates = lake, times = c(7, 21), A = 1)
+sd24
+```
+
+The final model of the article kept nine regressions and 26 residual
+covariances among the responses (`amador2024_paths()`). It is fitted with
+lavaan:
+
+```{r, eval = has_lavaan}
+m24 <- sem_model(sd24, structure = "none", paths = amador2024_paths())
+f24 <- fit_sem(m24, engine = "lavaan", repeated = "ignore")
+f24
+```
+
+These are the fit and the standardized coefficients of Figure 7 of the
+article: \(\chi^2\) = 27.43 with 19 degrees of freedom (27.44 here, because
+the counts of `azoxy` are rounded to one decimal), SRMR 0.10, RMSEA 0.10, GFI
+0.954, CFI 0.953 and AGFI 0.839. The effect of the habitat on decomposition is
+positive: decomposition was faster in the eutrophic-lake mesocosms (0.108
+against 0.098 g/day on days 7 and 21); Figure 7 of the article gives it a
+negative sign. The path from azoxystrobin to periphyton is at the limit of
+significance (p = 0.050) and was not drawn in the article.
+
+```{r, eval = has_lavaan && has_plots, fig.alt = "Path diagram of the final model of Amador et al. (2024): azoxystrobin lowers macrozooplankton, herbivores, detritivores, decomposition and periphyton; the eutrophic lake raises macrozooplankton, decomposition and periphyton and lowers detritivores; herbivores covary with predators and periphyton, and macrozooplankton with micro- and phytoplankton"}
+plot_sem(f24, labels = c(concentration = "Azoxystrobin", lake = "Eutrophic lake"))
+```
+
+Three details of this model are worth knowing:
+
+* The script of the article wrote 20 covariances; lavaan adds by default the
+  covariances among the dependent variables of its regressions, and the
+  model that was fitted had 26. `fit_sem()` fits exactly the paths it is
+  given.
+* The final model is not what a rule gives: it kept the path from
+  azoxystrobin to periphyton (p = 0.051 in the saturated model) and left out
+  the one to microzooplankton (p = 0.030).
+* lavaan 0.7 and later call `gfi` another index; `fit_sem()` gives the GFI of
+  LISREL, the one of the article.
+
+### The procedure of the Methods
+
+The article started from a saturated model (the concentration and the habitat
+affect every response, and all the responses covary) and removed the paths
+that were not significant. `prune_sem()` removes them one at a time, the least
+significant first:
+
+```{r, eval = has_lavaan}
+fs <- fit_sem(sem_model(sd24, structure = "saturated"), engine = "lavaan",
+              repeated = "ignore")
+fp <- prune_sem(fs)
+fp$pruning
+```
+
+Eight regressions remain, with all the covariances. A model chosen by its
+p-values in the same data that then judge its fit is a description of these
+data: its fit indices look better than they would on new data.
+
+### Repeated samples
+
+Days 7 and 21 are two samples of the same 24 mesocosms, and the model treats
+them as 48 independent rows. `repeated = "cluster"` asks lavaan for standard
+errors and a test statistic robust to the dependence within mesocosms:
+
+```{r, eval = has_lavaan}
+f24c <- suppressWarnings(fit_sem(m24, engine = "lavaan", repeated = "cluster"))
+cbind(f24$coefficients[1:9, c("from", "to")],
+      p_ignore = signif(f24$coefficients$p_value[1:9], 2),
+      p_cluster = signif(f24c$coefficients$p_value[1:9], 2))
+```
+
+The p-values of the regressions barely change (the path to periphyton stays
+at the limit, now p = 0.056), but the scaled \(\chi^2\) rejects the model
+(p = 0.03). With 24 mesocosms and more parameters
+than that, the robust covariance matrix of the estimates is singular (lavaan
+warns about it, silenced here) and these standard errors are approximate.
+Random effects of the mesocosm, in the next section, are the alternative.
+
+## A model from the food web
+
+Instead of letting every group covary with every other and removing paths,
+the paths among groups can be written from the food web, before looking at
+the data. Such a model has degrees of freedom: it can be tested.
+
+`azoxy_links` holds the potential trophic links among the taxa from the
+metaweb of 'bwebs' (who could eat whom, according to published records).
+`group_links()` summarises them between groups:
+
+```{r}
+gl <- group_links(azoxy_links, groups)
+head(gl[order(-gl$prop_consumers), ], 8)
+```
+
+Potential links join almost every pair of groups, so a threshold is part of
+the hypothesis. Here, a link is kept when at least half of the taxa of the
+consumer group eat at least one taxon of the resource group and at least half
+of the taxa of the resource group are eaten:
+
+```{r}
+links <- gl[gl$prop_consumers >= 0.5 & gl$prop_resources >= 0.5 & !gl$within,
+            c("resource_group", "consumer_group")]
+links
+```
+
+The groups are now measured as biomass: the abundance of each taxon times its
+mass. *Vorticella*, "Coccal colony" and *Pleurogyra* have no mass and are
+left out (less than 0.1 % of the phytoplankton and 1.7 % of the zooplankton
+counts):
+
+```{r}
+no_mass <- azoxy_traits[is.na(azoxy_traits$mass), c("community", "taxon")]
+groups_b <- groups
+groups_b$group[paste(groups_b$community, groups_b$taxon) %in%
+                 paste(no_mass$community, no_mass$taxon)] <- NA
+totals_b <- suppressWarnings(
+  group_totals(communities, groups_b, measure = "biomass",
+               masses = azoxy_traits[c("community", "taxon", "mass")], mass_unit = "mg"))
+unique(totals_b[c("community", "unit")])
+sdb <- sem_data(list(totals_b, functions), covariates = lake, times = c(7, 21), A = 1)
+```
+
+The model lets the exposure and the habitat affect every response, the
+consumers affect their resources (`"top_down"`, as when grazers are released
+from their predators) and, as hypotheses for the endpoints, the detritivores
+affect decomposition and the herbivores the periphyton:
+
+```{r}
+mfw <- sem_model(sdb, structure = "foodweb", direction = "top_down", links = links,
+                 paths = data.frame(from = c("detritivores", "herbivores"),
+                                    to = c("decomposition", "periphyton")))
+mfw
+```
+
+With piecewiseSEM, each response is a regression with a random intercept for
+each mesocosm, which accounts for the two samples of every mesocosm:
+
+```{r, eval = has_pw}
+ffw <- fit_sem(mfw, engine = "piecewiseSEM", repeated = "random")
+ffw
+```
+
+Fisher's C (p = 0.09) and the \(\chi^2\) of the log-likelihoods (p = 0.07)
+do not reject the model. The tests of directed separation say which missing
+paths the data would want:
+
+```{r, eval = has_pw}
+head(ffw$dsep[order(ffw$dsep$p_value), ], 3)
+```
+
+Macrozooplankton and macrophyte growth are related beyond what the model
+explains (p = 0.02): the macrophytes may give the cladocerans refuge, a path
+that is not trophic.
+
+```{r, eval = has_pw && has_plots, fig.alt = "Path diagram of the food-web model: azoxystrobin lowers macrozooplankton, predators and decomposition; the eutrophic lake raises decomposition and periphyton; macrozooplankton relate positively to phytoplankton and predators to herbivores"}
+plot_sem(ffw, labels = c(concentration = "Azoxystrobin", lake = "Eutrophic lake"))
+```
+
+### Direct and indirect effects
+
+`sem_effects()` splits the effect of the exposure on each group into the
+direct effect, the effect along each indirect path and their sums, with Monte
+Carlo intervals:
+
+```{r, eval = has_pw}
+eff <- sem_effects(ffw, from = "concentration", n_draws = 10000, seed = 1)
+e <- eff[eff$to == "phytoplankton" & eff$effect != "path", ]
+cbind(e[c("effect")], round(e[c("std_estimate", "std_lower", "std_upper")], 3))
+p <- eff[eff$to == "phytoplankton" & eff$effect == "path", ]
+p <- p[order(abs(p$std_estimate), decreasing = TRUE), ][1:3, ]
+cbind(p["path"], round(p[c("std_estimate", "std_lower", "std_upper")], 2))
+```
+
+Azoxystrobin had no clear direct effect on the phytoplankton biomass, but a
+negative indirect one, almost all of it through the macrozooplankton: the
+fungicide reduced the macrozooplankton, and the macrozooplankton and the
+phytoplankton rose and fell together. The interval of the sum of the indirect
+paths barely excludes zero; that of the path through the macrozooplankton
+does so clearly. A positive path from consumers to their resources is not
+the signature of grazing (which would be negative); it says that both moved
+together, which the bottom-up direction describes as food supply. The
+top-down model fits slightly better (an AIC lower by one unit, and the
+\(\chi^2\) of the bottom-up model is significant at 0.05), but such a small
+difference does not separate the two hypotheses:
+
+```{r, eval = has_pw}
+mbu <- sem_model(sdb, structure = "foodweb", direction = "bottom_up", links = links,
+                 paths = data.frame(from = c("detritivores", "herbivores"),
+                                    to = c("decomposition", "periphyton")))
+fbu <- fit_sem(mbu, engine = "piecewiseSEM", repeated = "random")
+rbind(top_down = ffw$fit, bottom_up = fbu$fit)[, c("fisher_c", "fisher_p", "chisq",
+                                                     "p_value", "aic")]
+```
+
+## Choices
+
+* **Groups**: as in the article (`amador2024_groups`), from traits
+  (`assign_groups()` with `amador2024_rules()` or other rules), or any table
+  of taxa and groups.
+* **Measure**: abundance, as in the article, or biomass, which weighs a
+  copepod more than a rotifer (`group_totals()`).
+* **Exposure**: the nominal concentration in linear scale, as in the article,
+  gives most weight to the highest treatment; a logarithmic scale or the
+  time-weighted average concentrations of `calc_twa()` can be given as a
+  table in `sem_data(exposure = )`.
+* **Structure**: the saturated model and its pruning describe the data; a
+  model written from the food web can be tested. Its links and direction are
+  hypotheses.
+* **Repeated samples**: independent rows (as in the article), robust standard
+  errors by mesocosm (lavaan) or random intercepts (piecewiseSEM).
+
+`vignette("sem-designs")` applies the same functions to other designs:
+several stressors in a factorial design and their interactions, groups by
+size classes or functional feeding groups, paths with a delay between
+samples, comparisons of models and of periods of the experiment.
+
+## References
+
+Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J, Crettaz
+Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the fungicide
+azoxystrobin in two habitats representative of Mediterranean coastal
+wetlands: a mesocosm experiment. *Aquatic Toxicology* 267, 106828.
+<https://doi.org/10.1016/j.aquatox.2023.106828>
+
+Bollen KA (1987). Total, direct, and indirect effects in structural equation
+models. *Sociological Methodology* 17, 37–69. <https://doi.org/10.2307/271028>
+
+Kline RB (2023). *Principles and Practice of Structural Equation Modeling*,
+5th edition. Guilford Press, New York.
+
+Lefcheck JS (2016). piecewiseSEM: Piecewise structural equation modelling in
+R for ecology, evolution, and systematics. *Methods in Ecology and Evolution*
+7, 573–579. <https://doi.org/10.1111/2041-210X.12512>
+
+Preacher KJ, Selig JP (2012). Advantages of Monte Carlo confidence intervals
+for indirect effects. *Communication Methods and Measures* 6, 77–98.
+<https://doi.org/10.1080/19312458.2012.679848>
+
+Rosseel Y (2012). lavaan: An R package for structural equation modeling.
+*Journal of Statistical Software* 48(2), 1–36.
+<https://doi.org/10.18637/jss.v048.i02>
+
+Shipley B (2009). Confirmatory path analysis in a generalized multilevel
+context. *Ecology* 90, 363–368. <https://doi.org/10.1890/08-1034.1>
+
+Shipley B, Douma JC (2020). Generalized AIC and chi-squared statistics for
+path models consistent with directed acyclic graphs. *Ecology* 101(3),
+e02960. <https://doi.org/10.1002/ecy.2960>

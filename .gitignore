@@ -6,4 +6,5 @@
 # The working notes of dev/ are kept in the development repository.
 dev/*
 !dev/usage_examples.R
+!dev/usage_examples_sem.R
 !dev/validation/
