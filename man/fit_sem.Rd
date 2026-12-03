@@ -4,7 +4,14 @@
 \alias{fit_sem}
 \title{Fit a structural equation model}
 \usage{
-fit_sem(model, engine, repeated = NULL, alpha = 0.05, group = NULL)
+fit_sem(
+  model,
+  engine,
+  repeated = NULL,
+  alpha = 0.05,
+  group = NULL,
+  family = NULL
+)
 }
 \arguments{
 \item{model}{The result of \code{\link[=sem_model]{sem_model()}}.}
@@ -34,12 +41,23 @@ that splits the samples for a multigroup fit: the column of \code{by} of
 \code{\link[=sem_data]{sem_data()}} (for example the habitat or the period of the experiment),
 \code{"time"} or \code{"treatment"}. The model is fitted to each group, and each
 regression is compared between groups (see \emph{Multigroup models}).}
+
+\item{family}{\code{NULL} (default: every response is Gaussian, as in a linear
+model) or, with \code{engine = "piecewiseSEM"}, the family of some responses:
+a named character vector or list (names: responses; values:
+\code{"gaussian"}, \code{"poisson"} or \code{"negative_binomial"} for counts, \code{"gamma"}
+for positive values such as densities, \code{"beta"} for proportions between 0
+and 1, or \code{"binomial"} for presence and absence). The responses not named
+are Gaussian, and the lags of a response take its family. A response of
+another family must be on its original scale (\code{NA} in \code{A} of
+\code{\link[=sem_data]{sem_data()}}). See \emph{Generalized models}.}
 }
 \value{
 An object of class \code{meso_sem}, a list with
 \itemize{
 \item \code{coefficients}: one row per path, with \code{from}, \code{to}, \code{type},
-\code{estimate} (unstandardized, in the units of the data), \code{std_error},
+\code{estimate} (unstandardized, in the units of the data; for responses of
+other families, on the scale of their link), \code{std_error},
 \code{statistic}, \code{p_value}, \code{std_estimate} (standardized; for covariances,
 the residual correlation) and \code{significant};
 \item \code{r2}: R² of each response (\code{r2}; with random effects, \code{r2} is the
@@ -47,18 +65,24 @@ marginal R² and \code{r2_conditional} the conditional one);
 \item \code{fit}: the measures of fit (see Details);
 \item \code{dsep}: with piecewiseSEM, the tests of the independence claims;
 \item \code{vcov}: covariance matrix of the regression coefficients;
-\item \code{sds}: the standard deviations used for the standardized
-coefficients;
+\item \code{sds}: the standard deviations of the variables used for the
+standardized coefficients, and \code{sd_y}: those of the responses (on the
+scale of the link for responses of other families);
+\item \code{equations}: with piecewiseSEM, the structural equation of each
+response (coefficients with the intercept and their covariance matrix,
+family, dispersion and standard deviation of the random intercept),
+used by \code{\link[=sem_scenarios]{sem_scenarios()}};
 \item \code{model}, \code{data} (the rows used), \code{engine}, \code{object} (the fit of the
-engine, to go on with lavaan or piecewiseSEM), \code{settings} and
-\code{diagnostics}.
+engine, to go on with lavaan or piecewiseSEM), \code{settings} (with
+\code{family}, the family of each response) and \code{diagnostics}.
 }
 }
 \description{
 \code{fit_sem()} fits the paths of \code{\link[=sem_model]{sem_model()}} to the data of \code{\link[=sem_data]{sem_data()}},
 with 'lavaan' (covariance-based, global estimation, the method of Amador et
 al. 2024) or 'piecewiseSEM' (one regression per response, local estimation,
-which allows a random effect of the mesocosm for repeated samples).
+which allows a random effect of the mesocosm for repeated samples and
+responses that are not normal, such as counts or proportions).
 }
 \details{
 \strong{lavaan.} The model is fitted by maximum likelihood with exactly the
@@ -90,6 +114,41 @@ data (\code{standardize = "scale"}).
 Rows with an unknown value in a variable of the model are left out
 (\code{diagnostics$dropped}).
 }
+\section{Generalized models}{
+
+With \code{family}, each response of another family is a generalized linear
+model, or a generalized linear mixed model with \code{repeated = "random"},
+fitted by maximum likelihood with \code{glmmTMB::glmmTMB()} (Brooks et al.
+2017): with a log link for \code{"poisson"}, \code{"negative_binomial"} (variance
+\eqn{\mu + \mu^2/\theta}) and \code{"gamma"}, and a logit link for \code{"beta"} and
+\code{"binomial"}. Its coefficients are on the scale of the link: with a log
+link, one unit more of the cause multiplies the expected value of the
+response by \eqn{e^{\beta}}. A response of another family that causes others
+enters their regressions with its values (the counts themselves, for
+example), as any other variable.
+
+The standardized coefficients of these responses use a standard deviation
+on the scale of the link, as piecewiseSEM does for the families it
+standardizes (Grace et al. 2018): the observed-empirical one (the standard
+deviation of the linear predictor divided by the correlation between the
+observed and the fitted values; Menard 2011) and, for \code{"binomial"}, the
+latent-theoretical one (with the variance \eqn{\pi^2/3} of the logistic
+distribution). They describe the paths (for example in \code{\link[=plot_sem]{plot_sem()}}); the effects
+of the stressors through responses of other families are simulated by
+\code{\link[=sem_scenarios]{sem_scenarios()}}, since products of coefficients are not effects when the
+links are not linear.
+
+With links that are not linear, the test of an independence claim between
+two responses depends on which of them is the response of the test: both
+tests are done and the smaller p-value is kept (\code{conserve = TRUE} of
+piecewiseSEM), so that the model is not judged better than either test
+allows. The \eqn{\chi^2} of Shipley and Douma (2020), whose saturated model
+depends on the same choice, is then not given (\code{NA}); Fisher's C and AIC
+are. The R² of these responses are those of piecewiseSEM (from
+\code{performance::r2()}: with random intercepts, the marginal and conditional
+R² of Nakagawa et al. 2017), and \code{NA} when they cannot be computed.
+}
+
 \section{Multigroup models}{
 
 With \code{group}, the same paths are fitted to the samples of each group, and
@@ -155,6 +214,23 @@ context. \emph{Ecology} 90, 363–368. \doi{10.1890/08-1034.1}
 Shipley B, Douma JC (2020). Generalized AIC and chi-squared statistics for
 path models consistent with directed acyclic graphs. \emph{Ecology} 101(3),
 e02960. \doi{10.1002/ecy.2960}
+
+Brooks ME, Kristensen K, van Benthem KJ, Magnusson A, Berg CW, Nielsen A,
+Skaug HJ, Mächler M, Bolker BM (2017). glmmTMB balances speed and
+flexibility among packages for zero-inflated generalized linear mixed
+modeling. \emph{The R Journal} 9(2), 378–400. \doi{10.32614/RJ-2017-066}
+
+Menard S (2011). Standards for standardized logistic regression
+coefficients. \emph{Social Forces} 89(4), 1409–1428. \doi{10.1093/sf/89.4.1409}
+
+Grace JB, Johnson DJ, Lefcheck JS, Byrnes JEK (2018). Quantifying relative
+importance: computing standardized effects in models with binary outcomes.
+\emph{Ecosphere} 9(6), e02283. \doi{10.1002/ecs2.2283}
+
+Nakagawa S, Johnson PCD, Schielzeth H (2017). The coefficient of
+determination R² and intra-class correlation coefficient from generalized
+linear mixed-effects models revisited and expanded. \emph{Journal of the Royal
+Society Interface} 14, 20170213. \doi{10.1098/rsif.2017.0213}
 
 Kline RB (2023). \emph{Principles and Practice of Structural Equation
 Modeling}, 5th edition. Guilford Press, New York. ISBN 9781462551910.

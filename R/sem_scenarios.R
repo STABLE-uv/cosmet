@@ -10,7 +10,9 @@
 #' stressors themselves and that of their products. With a model without
 #' products, it is the sum of the effects of the stressors; with products, it
 #' gives the effect of a stressor at each level of another (conditional
-#' effects) and the departure from the sum of separate effects.
+#' effects) and the departure from the sum of separate effects. With responses
+#' of other families ([fit_sem()], `family`), the effects are simulated (see
+#' *Generalized models*).
 #'
 #' @param fit A [fit_sem()] result (of one model, or multigroup: then the
 #'   effects in each group, with a column `group`).
@@ -24,10 +26,21 @@
 #'   with one row and the values of some of them.
 #' @param to `NULL` (default: every response that the changes reach) or the
 #'   names of the responses.
-#' @param n_draws Number of Monte Carlo draws (default 10000).
+#' @param n_draws Number of Monte Carlo draws of the coefficients (default
+#'   `NULL`: 10000, or 1000 with responses of other families, whose effects
+#'   are simulated).
 #' @param level Level of the confidence intervals (default 0.95).
 #' @param seed Seed of the draws (default 1; `NULL` uses the current random
 #'   stream). The random stream of the session is restored afterwards.
+#' @param random With responses of other families and random intercepts
+#'   (`repeated = "random"` in [fit_sem()]), no default: `"marginal"` (the
+#'   expected values average over mesocosms: the random intercepts of the
+#'   simulated samples are drawn from their normal distribution) or
+#'   `"conditional"` (a mesocosm whose random intercepts are 0). Otherwise
+#'   not used.
+#' @param n_sim With responses of other families: the number of simulated
+#'   samples (default 1000; the rows of the data are repeated until there are
+#'   at least that many). Otherwise not used.
 #'
 #' @return A data frame with one row per scenario, response and type of
 #'   effect, and the columns `scenario`, `to`, `effect` (`"direct"`,
@@ -37,8 +50,13 @@
 #'   total), `estimate` (change of the response on the scale of the data),
 #'   `lower`, `upper`, `std_estimate`, `std_lower`, `std_upper` (in standard
 #'   deviations of the response), `level`, `interval`, `method` and
-#'   `uncertainty`. The attribute `changes` has the change of each exogenous
-#'   variable in each scenario.
+#'   `uncertainty`. With responses of other families, `estimate` is the change
+#'   of the expected value of the response, and the columns `ratio`,
+#'   `ratio_lower` and `ratio_upper` give it as a ratio (`NA` for Gaussian
+#'   responses); `method` is `"g_computation"`. The attribute `changes` has
+#'   the change of each exogenous variable in each scenario; with responses of
+#'   other families, the attribute `expected` has the expected value of each
+#'   response in the reference and in each scenario.
 #'
 #' @details
 #' With \eqn{\Delta x_j} the change of the exogenous variable \eqn{j}
@@ -61,17 +79,67 @@
 #' counts, so it is the departure from multiplicative effects (Schäfer and
 #' Piggott 2018).
 #'
+#' @section Generalized models:
+#' With responses of other families, the expected value of a response is not
+#' linear in its causes, so the effects depend on the levels of the variables
+#' and are not products of coefficients. They are simulated with the
+#' structural equations of the fit (the parametric g-formula; Robins 1986), as
+#' Imai et al. (2010) do for mediation with non-linear models. Each simulated
+#' sample is a row of the data with the stressors and covariates of the
+#' scenario (covariates that neither `scenarios` nor `reference` give keep
+#' their observed values, so the effects average over them, for example over
+#' sampling days); its responses are computed in the order of the paths: the
+#' expected value of each from its causes, and, for a response that causes
+#' others, a value drawn from its distribution (with its dispersion), which
+#' its effects use. The total effect compares the mean expected value of a
+#' response in the scenario with that in the reference; the direct effect
+#' changes the stressors of the response but gives its causes their values in
+#' the reference (the natural direct effect of Pearl 2001), and the indirect
+#' effect is the rest. As differences they add up to the total and as ratios
+#' they multiply to it; the logarithm of a ratio is a change on the log
+#' scale, close in meaning to an effect in a linear model of
+#' \eqn{\ln(A x + 1)}. The part `"interaction"` compares the scenario with
+#' the same scenario whose products of stressors keep their values in the
+#' reference.
+#'
+#' With random intercepts, `random` chooses between the expected values over
+#' mesocosms (population-averaged) and those of a mesocosm with an average
+#' intercept (subject-specific; Zeger et al. 1988): with a log link the ratios
+#' are the same and the differences are not. The same uniform numbers serve
+#' every scenario and every draw of the coefficients, so the Monte Carlo
+#' error of the simulation shifts all of them alike and the intervals show
+#' the uncertainty of the coefficients (fixed effects; the dispersions and
+#' the variances of the random intercepts are taken as known). Residual
+#' covariances are not simulated: the responses of a sample are drawn
+#' independently given their causes.
+#'
 #' @references
 #' Bollen KA (1987). Total, direct, and indirect effects in structural
 #' equation models. *Sociological Methodology* 17, 37–69. \doi{10.2307/271028}
+#'
+#' Imai K, Keele L, Tingley D (2010). A general approach to causal mediation
+#' analysis. *Psychological Methods* 15(4), 309–334. \doi{10.1037/a0020761}
+#'
+#' Pearl J (2001). Direct and indirect effects. In *Proceedings of the
+#' Seventeenth Conference on Uncertainty in Artificial Intelligence*,
+#' 411–420. Morgan Kaufmann, San Francisco. \doi{10.48550/arXiv.1301.2300}
 #'
 #' Preacher KJ, Rucker DD, Hayes AF (2007). Addressing moderated mediation
 #' hypotheses: theory, methods, and prescriptions. *Multivariate Behavioral
 #' Research* 42, 185–227. \doi{10.1080/00273170701341316}
 #'
+#' Robins J (1986). A new approach to causal inference in mortality studies
+#' with a sustained exposure period: application to control of the healthy
+#' worker survivor effect. *Mathematical Modelling* 7, 1393–1512.
+#' \doi{10.1016/0270-0255(86)90088-6}
+#'
 #' Schäfer RB, Piggott JJ (2018). Advancing understanding and prediction in
 #' multiple stressor research through a mechanistic basis for null models.
 #' *Global Change Biology* 24, 1817–1826. \doi{10.1111/gcb.14073}
+#'
+#' Zeger SL, Liang KY, Albert PS (1988). Models for longitudinal data: a
+#' generalized estimating equation approach. *Biometrics* 44(4), 1049–1060.
+#' \doi{10.2307/2531734}
 #'
 #' @seealso [sem_data()] (`interactions`), [sem_effects()].
 #' @export
@@ -99,18 +167,23 @@
 #' # The insecticide under heatwaves: both minus heatwave alone
 #' sem_scenarios(fit, sc[3, ], reference = sc[2, -1], to = "macrozooplankton",
 #'               n_draws = 2000)[, c("effect", "estimate", "lower", "upper")]
-sem_scenarios <- function(fit, scenarios, reference = NULL, to = NULL, n_draws = 10000,
-                          level = 0.95, seed = 1) {
+sem_scenarios <- function(fit, scenarios, reference = NULL, to = NULL, n_draws = NULL,
+                          level = 0.95, seed = 1, random = NULL, n_sim = 1000) {
   if (inherits(fit, "meso_sem_multigroup")) {
-    out <- do.call(rbind, lapply(names(fit$fits), function(g) {
-      e <- sem_scenarios(fit$fits[[g]], scenarios = scenarios, reference = reference, to = to,
-                         n_draws = n_draws, level = level, seed = seed)
-      data.frame(group = g, e, stringsAsFactors = FALSE)
+    res <- lapply(names(fit$fits), function(g) {
+      sem_scenarios(fit$fits[[g]], scenarios = scenarios, reference = reference, to = to,
+                    n_draws = n_draws, level = level, seed = seed, random = random,
+                    n_sim = n_sim)
+    })
+    out <- do.call(rbind, lapply(seq_along(res), function(i) {
+      data.frame(group = names(fit$fits)[i], res[[i]], stringsAsFactors = FALSE)
     }))
-    attr(out, "n_draws") <- n_draws
+    attr(out, "n_draws") <- attr(res[[1]], "n_draws")
     return(out)
   }
   check_meso_sem(fit)
+  linear <- sem_is_linear(fit)
+  if (is.null(n_draws)) n_draws <- if (linear) 10000 else 1000
   check_number(n_draws, lower = 100)
   check_number(level, lower = 0, upper = 1, include_lower = FALSE, include_upper = FALSE)
   check_number(seed, allow_null = TRUE)
@@ -153,13 +226,33 @@ sem_scenarios <- function(fit, scenarios, reference = NULL, to = NULL, n_draws =
   A[cbind(idx_to, idx_from)] <- 1
   R_all <- solve(diag(p) - A) - diag(p)
   ri <- match(resp, vars)
-  reach <- R_all[ri, seq_along(exo), drop = FALSE] > 0.5
-  reach_direct <- A[ri, seq_along(exo), drop = FALSE] > 0.5
-  reach_indirect <- (R_all - A)[ri, seq_along(exo), drop = FALSE] > 0.5
+  reach <- list(all = R_all[ri, seq_along(exo), drop = FALSE] > 0.5,
+                direct = A[ri, seq_along(exo), drop = FALSE] > 0.5,
+                indirect = (R_all - A)[ri, seq_along(exo), drop = FALSE] > 0.5)
   if (!is.null(to)) {
     to <- sem_select(to, NULL, resp, "to")
   } else {
     to <- resp
+  }
+  possible_of <- function(dx, y) {
+    r <- match(y, resp)
+    ch <- dx != 0
+    possible <- c(direct = any(ch & reach$direct[r, ]),
+                  indirect = any(ch & reach$indirect[r, ]),
+                  total = any(ch & reach$all[r, ]),
+                  main = any(ch & !is_prod & reach$all[r, ]),
+                  interaction = any(ch & is_prod & reach$all[r, ]))
+    if (!possible[["interaction"]]) possible[["main"]] <- FALSE
+    possible
+  }
+  if (!linear) {
+    check_number(n_sim, lower = 100)
+    out <- sem_gcomp(fit, sc, sc_names, reference, changes, is_prod, to, possible_of,
+                     n_draws = n_draws, level = level, seed = seed, random = random,
+                     n_sim = as.integer(ceiling(n_sim)))
+    attr(out, "changes") <- data.frame(scenario = sc_names, changes, check.names = FALSE,
+                                       row.names = NULL)
+    return(out)
   }
   coef_names <- paste0(co$to, "~", co$from)
   b_hat <- stats::setNames(co$estimate, coef_names)
@@ -203,15 +296,8 @@ sem_scenarios <- function(fit, scenarios, reference = NULL, to = NULL, n_draws =
     }
     for (j in seq_along(to)) {
       y <- to[j]
-      r <- match(y, resp)
-      ch <- dx != 0
-      possible <- c(direct = any(ch & reach_direct[r, ]),
-                    indirect = any(ch & reach_indirect[r, ]),
-                    total = any(ch & reach[r, ]),
-                    main = any(ch & !is_prod & reach[r, ]),
-                    interaction = any(ch & is_prod & reach[r, ]))
+      possible <- possible_of(dx, y)
       if (!possible[["total"]]) next
-      if (!possible[["interaction"]]) possible[["main"]] <- FALSE
       for (k in intersect(names(kinds), names(possible)[possible])) {
         est <- kinds[[k]]$est[j]
         q <- stats::quantile(kinds[[k]]$sim[, j], probs, names = FALSE)
@@ -236,6 +322,12 @@ sem_scenarios <- function(fit, scenarios, reference = NULL, to = NULL, n_draws =
   attr(out, "n_draws") <- n_draws
   attr(out, "seed") <- seed
   out
+}
+
+# Is every response of the fit Gaussian (a linear model)?
+sem_is_linear <- function(fit) {
+  f <- fit$settings$family
+  is.null(f) || all(f == "gaussian")
 }
 
 # The columns of a table of scenarios must be stressors or covariates.
@@ -294,7 +386,7 @@ sem_term_values <- function(row, terms, factors, vinfo, exo, call = sys.call(-1)
 #' @param ... [fit_sem()] results of one group each, named (the names are
 #'   those of the models) or not, or a single list of them. They must have the
 #'   same engine, the same treatment of repeated samples, the same variables
-#'   and the same rows.
+#'   with the same families and the same rows.
 #'
 #' @return A data frame with one row per model: `model`, `engine`, `n`, the
 #'   measures of fit of the engine (see [fit_sem()]), `delta_aic` (AIC minus
@@ -360,6 +452,16 @@ compare_sem <- function(...) {
   if (length(unique(vset)) > 1L) {
     abort_input(paste("The models must have the same variables: AIC does not compare models",
                       "of different variables."))
+  }
+  fset <- vapply(fits, function(f) {
+    fam <- f$settings$family
+    if (is.null(fam)) return("")
+    fam <- fam[order(names(fam))]
+    paste(names(fam), fam, sep = "=", collapse = "\u001f")
+  }, character(1))
+  if (length(unique(fset)) > 1L) {
+    abort_input(paste("The models must give each response the same family: AIC does not",
+                      "compare likelihoods of different distributions."))
   }
   rset <- vapply(fits, function(f) {
     paste(sort(paste(f$data$mesocosm, format_time_key(f$data$time))), collapse = "\u001f")

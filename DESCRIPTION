@@ -27,16 +27,24 @@ Description: Analyses the data of aquatic mesocosm and microcosm experiments
     models of groups of taxa, defined by size, diet or traits, give the
     direct and indirect effects of one or several stressors and of their
     interactions with 'lavaan' or 'piecewiseSEM', with delays between groups
-    and comparisons between groups of samples. Includes the counts, the
-    functional endpoints and the measured concentrations of the azoxystrobin
-    mesocosm experiment of Amador et al. (2024)
-    <doi:10.1016/j.aquatox.2023.106828>, a simulated multiple-stressor
-    experiment and a simulated water-sediment study.
+    and comparisons between groups of samples; counts, densities and
+    proportions can be fitted with their own distributions with 'glmmTMB',
+    and the effects of combinations of stressors are then simulated with the
+    parametric g-formula (Robins 1986 <doi:10.1016/0270-0255(86)90088-6>).
+    Includes the counts, the functional endpoints and the measured
+    concentrations of the azoxystrobin mesocosm experiment of Amador et al.
+    (2024) <doi:10.1016/j.aquatox.2023.106828>, the communities and leaf
+    litter decomposition of the insecticide and temperature experiment of
+    Hermann et al. (2024) <doi:10.1016/j.watres.2024.121903>, a simulated
+    multiple-stressor experiment and a simulated water-sediment study.
 License: MIT + file LICENSE
 Copyright: See the file COPYRIGHTS for the data in data/azoxy.rda,
     data/azoxy_exposure.rda and data/azoxy_functions.rda, which come from
-    Amador et al. (2024) under a CC BY 4.0 licence, and for the data derived
-    from them in data/azoxy_traits.rda and data/azoxy_links.rda.
+    Amador et al. (2024) under a CC BY 4.0 licence, for the data derived
+    from them in data/azoxy_traits.rda and data/azoxy_links.rda, and for the
+    data in data/hermann2024.rda, data/hermann2024_functions.rda and
+    data/hermann2024_traits.rda, which come from Hermann et al. (2024) under
+    a CC BY 4.0 licence.
 URL: https://github.com/STABLE-uv/cosmet
 BugReports: https://github.com/STABLE-uv/cosmet/issues
 Encoding: UTF-8
@@ -56,13 +64,14 @@ Imports:
 Suggests:
     ggplot2 (>= 3.4.0),
     ggrepel (>= 0.9.3),
+    glmmTMB,
     knitr,
     lavaan,
     mkin,
     mvtnorm,
     nlme,
     patchwork (>= 1.1.0),
-    piecewiseSEM,
+    piecewiseSEM (>= 2.3.0),
     rmarkdown,
     testthat (>= 3.1.7),
     tibble,

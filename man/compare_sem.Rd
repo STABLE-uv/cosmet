@@ -10,7 +10,7 @@ compare_sem(...)
 \item{...}{\code{\link[=fit_sem]{fit_sem()}} results of one group each, named (the names are
 those of the models) or not, or a single list of them. They must have the
 same engine, the same treatment of repeated samples, the same variables
-and the same rows.}
+with the same families and the same rows.}
 }
 \value{
 A data frame with one row per model: \code{model}, \code{engine}, \code{n}, the

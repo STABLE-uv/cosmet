@@ -96,6 +96,15 @@ plot_sem <- function(x, layout = NULL, show = "significant", covariances = TRUE,
     lab[k] <- labels[k]
   }
   pos <- sem_layout(model, layout, lab)
+  # A row wider than the plot: the text shrinks until it fits (down to 55 %)
+  shrink <- 1
+  if (is.null(layout)) {
+    span <- diff(range(pos$x)) + 2 * max(sem_half_width(lab[pos$variable], 0.022))
+    if (span > 1.12) {
+      shrink <- max(0.55, 1.12 / span)
+      pos <- sem_layout(model, layout, lab, scale = shrink)
+    }
+  }
   if (fitted) {
     e <- x$coefficients
   } else {
@@ -119,8 +128,8 @@ plot_sem <- function(x, layout = NULL, show = "significant", covariances = TRUE,
   nodes$fill <- ifelse(nodes$variable %in% model$settings$exogenous, "grey92", "white")
   # approximate half sizes of the boxes, in data units (rows are 1 apart, x in [0, 1])
   lines <- strsplit(nodes$label, "\n", fixed = TRUE)
-  nodes$hw <- vapply(lines, function(l) max(nchar(l)), numeric(1)) * 0.0052 + 0.022
-  nodes$hh <- ifelse(lengths(lines) > 1L, 0.105, 0.065)
+  nodes$hw <- sem_half_width(nodes$label, 0.022) * shrink
+  nodes$hh <- ifelse(lengths(lines) > 1L, 0.105, 0.065) * shrink
 
   geo <- sem_edge_geometry(e, nodes)
   e <- geo$edges
@@ -156,11 +165,13 @@ plot_sem <- function(x, layout = NULL, show = "significant", covariances = TRUE,
     p <- p + do.call(ggplot2::geom_label, c(list(
       data = lab_e, mapping = ggplot2::aes(x = .data$lx, y = .data$ly, label = .data$label,
                                            colour = .data$colour),
-      size = 3, label.padding = grid::unit(0.1, "lines"), fill = "white"), label_no_border()))
+      size = 3 * shrink, label.padding = grid::unit(0.1, "lines"), fill = "white"),
+      label_no_border()))
   }
   p <- p + ggplot2::geom_label(
     data = nodes, ggplot2::aes(x = .data$x, y = .data$y, label = .data$label, fill = .data$fill),
-    size = 3.3, lineheight = 0.95, label.padding = grid::unit(0.35, "lines"), colour = "grey15")
+    size = 3.3 * shrink, lineheight = 0.95, label.padding = grid::unit(0.35 * shrink, "lines"),
+    colour = "grey15")
   xr <- range(c(pos$x, pts$x))
   yr <- range(c(pos$y, pts$y))
   p + ggplot2::scale_colour_identity() + ggplot2::scale_fill_identity() +
@@ -296,7 +307,14 @@ label_no_border <- function() {
 
 # Positions of the variables: groups on top, their lags below, exogenous in
 # the middle, other responses at the bottom (rows without variables are skipped).
-sem_layout <- function(model, layout, labels = NULL, call = sys.call(-1)) {
+# Approximate half width of the box of a label, in data units (x in [0, 1]):
+# its longest line, and a padding.
+sem_half_width <- function(labels, pad) {
+  vapply(strsplit(labels, "\n", fixed = TRUE), function(x) max(nchar(x)), numeric(1)) * 0.0052 +
+    pad
+}
+
+sem_layout <- function(model, layout, labels = NULL, scale = 1, call = sys.call(-1)) {
   vars <- c(model$settings$exogenous, model$settings$responses)
   if (!is.null(layout)) {
     check_data_frame(layout, call = call)
@@ -325,9 +343,7 @@ sem_layout <- function(model, layout, labels = NULL, call = sys.call(-1)) {
   y <- rev(seq_along(rows) - 1L)
   # half widths of the boxes (as in plot_sem()), to keep them apart
   half <- function(r) {
-    l <- if (is.null(labels)) r else unname(labels[r])
-    vapply(strsplit(l, "\n", fixed = TRUE), function(x) max(nchar(x)), numeric(1)) * 0.0052 +
-      0.06
+    sem_half_width(if (is.null(labels)) r else unname(labels[r]), 0.06) * scale
   }
   out <- do.call(rbind, lapply(seq_along(rows), function(i) {
     r <- rows[[i]]

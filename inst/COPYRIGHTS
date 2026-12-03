@@ -1,7 +1,9 @@
 The code of cosmet is under the MIT licence (file LICENSE). The data in
-data/azoxy.rda, data/azoxy_exposure.rda and data/azoxy_functions.rda come
-from another source, under their own licence, and data/azoxy_traits.rda and
-data/azoxy_links.rda are derived from them and from other data (see below).
+data/azoxy.rda, data/azoxy_exposure.rda and data/azoxy_functions.rda, and in
+data/hermann2024.rda, data/hermann2024_functions.rda and
+data/hermann2024_traits.rda, come from other sources, under their own
+licences, and data/azoxy_traits.rda and data/azoxy_links.rda are derived from
+them and from other data (see below).
 data/water_sediment.rda, data/multistress.rda, data/multistress_traits.rda
 and data/multistress_functions.rda are simulated (scripts
 data-raw/water_sediment.R and data-raw/multistress.R of the source
@@ -51,6 +53,33 @@ by the script data-raw/azoxy_traits.R of the source repository:
 These derived tables are distributed under CC BY 4.0: cite Amador et al.
 (2024), Gray et al. (2015, Food Webs 5, 11-20,
 https://doi.org/10.1016/j.fooweb.2015.09.001) and Brose et al. (2019).
+
+data/hermann2024.rda, data/hermann2024_functions.rda,
+data/hermann2024_traits.rda
+------------------------------------------------------
+
+Counts of phytoplankton, zooplankton and macroinvertebrates and leaf litter
+decomposition of the mesocosm experiment of:
+
+  Hermann M, Polazzo F, Cherta L, Crettaz-Minaglia M, Garcia-Astillero A,
+  Peeters ETHM, Rico A, Van den Brink PJ (2024). Combined stress of an
+  insecticide and heatwaves or elevated temperature induce community and
+  food web effects in a Mediterranean freshwater ecosystem. Water Research
+  260, 121903. https://doi.org/10.1016/j.watres.2024.121903
+
+as distributed by its authors in: Hermann M, Polazzo F, Cherta Cucala L,
+Crettaz Minaglia MC, Garcia-Astillero A, Peeters ETHM, Rico A, Van den Brink
+PJ (2024). Data supporting: Combined stress of an insecticide and heatwaves
+or elevated temperature induce community and food web effects in a
+Mediterranean freshwater ecosystem (version V.1). Zenodo.
+https://doi.org/10.5281/zenodo.11520459
+
+Licence: Creative Commons Attribution 4.0 International (CC BY 4.0),
+https://creativecommons.org/licenses/by/4.0/. Changes: reshaped to one row
+per sample and taxon or endpoint, mesocosms of the community tables given
+their numbers, leaf mass lost as a proportion, and taxonomic groups added
+(script data-raw/hermann2024.R of the source repository). Cite the article
+and the data above when you use these data.
 
 Data of other packages that cosmet does not include
 ---------------------------------------------------

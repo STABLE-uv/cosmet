@@ -36,9 +36,12 @@ type of effect, and the columns \code{from}, \code{to}, \code{effect} (\code{"di
 \code{"path"} for each indirect path, \code{"indirect"} for their sum and
 \code{"total"}), \code{path} (the variables of the path, joined by \code{" -> "}),
 \code{estimate} (unstandardized: change of \code{to}, on the scale of the data, for
-one unit of \code{from}), \code{lower}, \code{upper}, \code{std_estimate}, \code{std_lower},
-\code{std_upper} (standardized), \code{level}, \code{interval} (\code{"confidence"}),
-\code{method} (\code{"monte_carlo"}) and \code{uncertainty} (\code{"parameter"}).
+one unit of \code{from}), \code{lower}, \code{upper}, \code{scale} (\code{"data"}, or \code{"link"}
+when \code{to} has a family other than Gaussian in \code{\link[=fit_sem]{fit_sem()}}: the change of
+its linear predictor, the logarithm or the logit of its expected value),
+\code{std_estimate}, \code{std_lower}, \code{std_upper} (standardized), \code{level},
+\code{interval} (\code{"confidence"}), \code{method} (\code{"monte_carlo"}) and
+\code{uncertainty} (\code{"parameter"}).
 }
 \description{
 \code{sem_effects()} decomposes the effect of a variable (by default, the
@@ -61,6 +64,14 @@ are independent. The standardized effects multiply the effects by
 coefficients of the engine, taken as fixed. The intervals include only the
 uncertainty of the coefficients, not that of the choice of the model, of the
 groups or of the masses of a biomass.
+
+With responses of other families (\code{\link[=fit_sem]{fit_sem()}}, \code{family}), a product of
+coefficients is an effect only when every response between \code{from} and \code{to}
+is Gaussian: the expected linear predictor of \code{to} is then linear in the
+expected values of those responses, and the effect is on the scale of its
+link (\code{scale = "link"}). Paths through a response of another family are
+refused: its expected value is not linear in its causes, so the effects
+depend on the levels of the variables; \code{\link[=sem_scenarios]{sem_scenarios()}} simulates them.
 }
 \examples{
 \dontshow{if (requireNamespace("lavaan", quietly = TRUE)) (if (getRversion() >= "3.4") withAutoprint else force)(\{ # examplesIf}

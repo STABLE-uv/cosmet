@@ -23,9 +23,12 @@
 #'   `"path"` for each indirect path, `"indirect"` for their sum and
 #'   `"total"`), `path` (the variables of the path, joined by `" -> "`),
 #'   `estimate` (unstandardized: change of `to`, on the scale of the data, for
-#'   one unit of `from`), `lower`, `upper`, `std_estimate`, `std_lower`,
-#'   `std_upper` (standardized), `level`, `interval` (`"confidence"`),
-#'   `method` (`"monte_carlo"`) and `uncertainty` (`"parameter"`).
+#'   one unit of `from`), `lower`, `upper`, `scale` (`"data"`, or `"link"`
+#'   when `to` has a family other than Gaussian in [fit_sem()]: the change of
+#'   its linear predictor, the logarithm or the logit of its expected value),
+#'   `std_estimate`, `std_lower`, `std_upper` (standardized), `level`,
+#'   `interval` (`"confidence"`), `method` (`"monte_carlo"`) and
+#'   `uncertainty` (`"parameter"`).
 #'
 #' @details
 #' With \eqn{B} the matrix of the regression coefficients (\eqn{B_{ij}}, the
@@ -42,6 +45,14 @@
 #' coefficients of the engine, taken as fixed. The intervals include only the
 #' uncertainty of the coefficients, not that of the choice of the model, of the
 #' groups or of the masses of a biomass.
+#'
+#' With responses of other families ([fit_sem()], `family`), a product of
+#' coefficients is an effect only when every response between `from` and `to`
+#' is Gaussian: the expected linear predictor of `to` is then linear in the
+#' expected values of those responses, and the effect is on the scale of its
+#' link (`scale = "link"`). Paths through a response of another family are
+#' refused: its expected value is not linear in its causes, so the effects
+#' depend on the levels of the variables; [sem_scenarios()] simulates them.
 #'
 #' @references
 #' Bollen KA (1987). Total, direct, and indirect effects in structural
@@ -124,6 +135,18 @@ sem_effects <- function(fit, from = NULL, to = NULL, n_draws = 10000, level = 0.
     ends <- ends[keep]
     starts <- starts[keep]
   }
+  # products of coefficients are effects only through Gaussian responses
+  fam <- fit$settings$family
+  if (is.null(fam)) fam <- stats::setNames(rep("gaussian", length(st$responses)), st$responses)
+  mediators <- unique(unlist(lapply(all_paths, function(p) p[-c(1L, length(p))])))
+  nonlin <- intersect(mediators, names(fam)[fam != "gaussian"])
+  if (length(nonlin) > 0L) {
+    abort_input(sprintf(
+      paste("Effects along paths are products of coefficients only through Gaussian responses",
+            "(identity link); the paths go through %s, of family %s. Use sem_scenarios(),",
+            "which simulates the effects of changes of the stressors."),
+      format_items(quote_items(nonlin)), format_items(quote_items(unique(fam[nonlin])))))
+  }
   coef_names <- paste0(co$to, "~", co$from)
   b_hat <- stats::setNames(co$estimate, coef_names)
   V <- fit$vcov[coef_names, coef_names, drop = FALSE]
@@ -136,18 +159,20 @@ sem_effects <- function(fit, from = NULL, to = NULL, n_draws = 10000, level = 0.
   probs <- c((1 - level) / 2, 1 - (1 - level) / 2)
   rows <- list()
   sds <- fit$sds
+  sd_y <- if (is.null(fit$sd_y)) sds else fit$sd_y
   for (i in seq_len(nrow(pairs))) {
     f <- pairs$from[i]
     t <- pairs$to[i]
     ps <- all_paths[starts == f & ends == t]
     len <- vapply(ps, length, integer(1))
     ps <- ps[order(len, vapply(ps, paste, character(1), collapse = " "))]
-    k <- sds[[f]] / sds[[t]]
+    k <- sds[[f]] / sd_y[[t]]
+    scale <- if (identical(unname(fam[t]), "gaussian") || is.na(fam[t])) "data" else "link"
     one <- function(effect, path, est, sim) {
       q <- stats::quantile(sim, probs, names = FALSE)
       data.frame(from = f, to = t, effect = effect, path = path, estimate = est,
-                 lower = q[1], upper = q[2], std_estimate = est * k, std_lower = q[1] * k,
-                 std_upper = q[2] * k, stringsAsFactors = FALSE)
+                 lower = q[1], upper = q[2], scale = scale, std_estimate = est * k,
+                 std_lower = q[1] * k, std_upper = q[2] * k, stringsAsFactors = FALSE)
     }
     sims <- lapply(ps, function(p) {
       Reduce(`*`, lapply(paste0(p[-1L], "~", p[-length(p)]), function(n) draws[, n]))
@@ -180,15 +205,18 @@ sem_effects <- function(fit, from = NULL, to = NULL, n_draws = 10000, level = 0.
 }
 
 # Draws of a multivariate normal (rows), with a seed that does not disturb the
-# random stream of the session. A covariance matrix that is not positive
-# definite (rounding) is handled through its eigenvalues.
-sem_mvn_draws <- function(mu, V, n, seed) {
+# random stream of the session (or from standard normal numbers `z`). A
+# covariance matrix that is not positive definite (rounding) is handled
+# through its eigenvalues.
+sem_mvn_draws <- function(mu, V, n, seed, z = NULL) {
   e <- eigen((V + t(V)) / 2, symmetric = TRUE)
   L <- e$vectors %*% diag(sqrt(pmax(e$values, 0)), nrow = length(mu))
-  z <- if (is.null(seed)) {
-    matrix(stats::rnorm(n * length(mu)), n)
-  } else {
-    withr::with_seed(seed, matrix(stats::rnorm(n * length(mu)), n))
+  if (is.null(z)) {
+    z <- if (is.null(seed)) {
+      matrix(stats::rnorm(n * length(mu)), n)
+    } else {
+      withr::with_seed(seed, matrix(stats::rnorm(n * length(mu)), n))
+    }
   }
   out <- z %*% t(L) + matrix(mu, n, length(mu), byrow = TRUE)
   colnames(out) <- names(mu)

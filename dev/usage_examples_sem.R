@@ -1,7 +1,9 @@
 # Structural equation models with the example data of cosmet.
 # Run with Rscript --vanilla in an empty folder; it is the basis of the
-# vignette "sem" and of tests/testthat/test-workflow-sem.R, and from section
-# 9 of the vignette "sem-designs" and of tests/testthat/test-sem-designs.R.
+# vignette "sem" and of tests/testthat/test-workflow-sem.R, from section 9 of
+# the vignette "sem-designs" and of tests/testthat/test-sem-designs.R, and
+# from section 10 of the vignette "sem-glmm" and of
+# tests/testthat/test-sem-glmm.R.
 
 library(cosmet)
 
@@ -132,3 +134,57 @@ fit_per <- fit_sem(sem_model(sd_per, structure = "foodweb",
                    engine = "lavaan", repeated = "ignore", group = "period")
 fit_per
 fit_per$differences
+
+# 10. Counts, densities and proportions with their own distributions
+# (Hermann et al. 2024): samples of the treatment phase, the
+# macroinvertebrates and the litter bags paired with the plankton sampling of
+# the same week
+days <- c(10, 24, 38)
+com <- hermann2024
+macro <- com$community == "macroinvertebrates"
+com$time[macro] <- com$time[macro] + 3
+com <- com[com$time %in% days, ]
+litter <- hermann2024_functions
+litter$time <- litter$time - 1
+litter <- litter[litter$time %in% days, ]
+h_counts <- lapply(c(phytoplankton = "phytoplankton", zooplankton = "zooplankton",
+                     macroinvertebrates = "macroinvertebrates"), function(cm) {
+  meso_data(com[com$community == cm, ], control = "C0A", zero_fill = FALSE)
+})
+h_litter <- meso_data(litter, taxon_col = "endpoint", control = "C0A", zero_fill = FALSE)
+traits <- hermann2024_traits
+traits$group <- traits$taxon_group
+traits$group[traits$community == "macroinvertebrates" & traits$group != "insects"] <-
+  "other_macroinvertebrates"
+h_groups <- assign_groups(traits, list(phytoplankton = rule_trait("group"),
+                                       zooplankton = rule_trait("group"),
+                                       macroinvertebrates = rule_trait("group")))
+h_totals <- group_totals(h_counts, h_groups, measure = "abundance")
+h_stressors <- unique(hermann2024[c("treatment", "imidacloprid", "temperature")])
+h_sd <- sem_data(list(h_totals, h_litter), exposure = h_stressors,
+                 covariates = data.frame(time = days, day = factor(paste0("d", days))),
+                 interactions = TRUE)
+h_model <- sem_model(h_sd, structure = "foodweb",
+                     links = data.frame(resource = c("copepods", "cladocerans",
+                                                     "phytoplankton", "phytoplankton"),
+                                        consumer = c("insects", "insects", "copepods",
+                                                     "cladocerans")),
+                     direction = "top_down",
+                     paths = data.frame(from = c("insects", "other_macroinvertebrates",
+                                                 "microbial_decomposition"),
+                                        to = "macroinvertebrate_feeding"),
+                     responses = c("insects", "other_macroinvertebrates", "copepods",
+                                   "cladocerans", "phytoplankton", "microbial_decomposition",
+                                   "macroinvertebrate_feeding"))
+h_fit <- fit_sem(h_model, engine = "piecewiseSEM", repeated = "random",
+                 family = c(insects = "negative_binomial",
+                            other_macroinvertebrates = "negative_binomial",
+                            copepods = "gamma", cladocerans = "gamma", phytoplankton = "gamma",
+                            microbial_decomposition = "beta",
+                            macroinvertebrate_feeding = "beta"))
+h_fit
+h_sc <- data.frame(scenario = c("imidacloprid", "heatwaves", "both"),
+                   imidacloprid = c(1, 0, 1),
+                   temperature = c("ambient", "heatwaves", "heatwaves"))
+h_eff <- sem_scenarios(h_fit, h_sc, random = "marginal", n_draws = 400)
+h_eff[h_eff$effect == "total", c("scenario", "to", "ratio", "ratio_lower", "ratio_upper")]

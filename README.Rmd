@@ -118,15 +118,16 @@ compare_nominal(e)[c("treatment", "application", "after", "pct_nominal", "pct_ad
 | mkin | `to_mkin()`, `from_mkin()` | Data and fits of 'mkin' for models with several metabolites and compartments | — |
 | Exposure of a NOEC | `express_noec()` | Nominal, initial and maximum measured concentration and time-weighted averages of the treatment of each NOEC | `windows`, `method` |
 | Groups | `assign_groups()`, `rule_community()`, `rule_size()`, `rule_diet()`, `rule_trait()`, `amador2024_rules()`, `group_totals()`, `group_links()` | Groups by community, size classes, diet (e.g. from 'bmassa' and 'bwebs') or a column of traits, such as those of Amador et al. (2024); totals by sample as abundance or biomass; links between groups from a food web among taxa | `rules` (no default), `manual`, `measure` (no default), `masses` |
-| Structural equation models | `sem_data()`, `sem_model()`, `fit_sem()`, `prune_sem()`, `sem_effects()`, `sem_scenarios()`, `compare_sem()`, `plot_sem()` | One or several stressors (numeric or categorical) and their products; saturated model with removal of paths (Amador et al. 2024) or paths along the food web, at the same time or with a delay; 'lavaan' (Rosseel 2012) or 'piecewiseSEM' (Lefcheck 2016) with random intercepts by mesocosm; multigroup fits; direct, indirect and total effects (Bollen 1987) and effects of combinations of stressors with Monte Carlo intervals (Preacher and Selig 2012); comparison by AIC | `A`, `exposure`, `interactions` (no default with two or more stressors), `lags`, `structure`, `links`, `direction` (no default), `lag`, `engine` (no default), `repeated`, `group` |
+| Structural equation models | `sem_data()`, `sem_model()`, `fit_sem()`, `prune_sem()`, `sem_effects()`, `sem_scenarios()`, `compare_sem()`, `plot_sem()` | One or several stressors (numeric or categorical) and their products; saturated model with removal of paths (Amador et al. 2024) or paths along the food web, at the same time or with a delay; 'lavaan' (Rosseel 2012) or 'piecewiseSEM' (Lefcheck 2016) with random intercepts by mesocosm; counts, densities and proportions as generalized linear mixed models ('glmmTMB'; Brooks et al. 2017); multigroup fits; direct, indirect and total effects (Bollen 1987) and effects of combinations of stressors with Monte Carlo intervals (Preacher and Selig 2012), simulated with the parametric g-formula (Robins 1986) when the responses are not normal; comparison by AIC | `A`, `exposure`, `interactions` (no default with two or more stressors), `lags`, `structure`, `links`, `direction` (no default), `lag`, `engine` (no default), `repeated`, `family`, `group`, `random` (no default with random intercepts and other families) |
 
 The vignettes go through the whole analysis of a mesocosm experiment
 (`vignette("cosmet")`), from a water-sediment study to the exposure of a
 mesocosm (`vignette("exposure")`), from the trophic groups to the direct
-and indirect effects of a structural equation model (`vignette("sem")`) and
+and indirect effects of a structural equation model (`vignette("sem")`),
 on to designs with several stressors, delays and periods
-(`vignette("sem-designs")`), and explain each decision; the help pages give
-the equations and references.
+(`vignette("sem-designs")`) and to counts, densities and proportions with
+their own distributions (`vignette("sem-glmm")`), and explain each
+decision; the help pages give the equations and references.
 
 ## Status
 
@@ -159,6 +160,12 @@ the equations and references.
   (27.43 in the article, whose counts were not rounded), the other indices of
   fit and the standardized coefficients of its Figure 7. These tests run when
   'lavaan' is installed.
+- The effects that `sem_scenarios()` simulates for responses of other
+  families agree with the exact expected values of a chain of Poisson
+  responses (within 1 %), and, for Gaussian responses, with the products of
+  coefficients of the linear model (to 10 significant digits); the tests of
+  directed separation are those of 'piecewiseSEM'. These tests run when
+  'piecewiseSEM' and 'glmmTMB' are installed.
 - `R CMD check` runs on GitHub Actions on Linux, macOS and Windows (badge
   above). The minimum R version (4.1.0) has not been tested.
 
@@ -167,12 +174,21 @@ the equations and references.
 `azoxy`, `azoxy_exposure` and `azoxy_functions` come from Amador et al.
 (2024) under a CC BY 4.0 licence: cite the article when you use them.
 `azoxy_traits` and `azoxy_links` were derived from them with the R packages
-'bmassa' and 'bwebs'. `water_sediment` and `multistress` (with
-`multistress_traits` and `multistress_functions`) are simulated and released
-with the package (MIT).
+'bmassa' and 'bwebs'. `hermann2024` and `hermann2024_functions` come from
+Hermann et al. (2024) under a CC BY 4.0 licence: cite the article and its
+data (<https://doi.org/10.5281/zenodo.11520459>) when you use them;
+`hermann2024_traits`, the taxonomic group of each of their taxa, was derived
+from them. `water_sediment` and `multistress` (with `multistress_traits` and
+`multistress_functions`) are simulated and released with the package (MIT).
 
 Amador P, Vega C, Navarro Pacheco NI, Moratalla-López J, Palacios J,
 Crettaz Minaglia MC, López I, Díaz M, Rico A (2024). Effects of the
 fungicide azoxystrobin in two habitats representative of Mediterranean
 coastal wetlands: a mesocosm experiment. *Aquatic Toxicology* 267, 106828.
 <https://doi.org/10.1016/j.aquatox.2023.106828>
+
+Hermann M, Polazzo F, Cherta L, Crettaz-Minaglia M, García-Astillero A,
+Peeters ETHM, Rico A, Van den Brink PJ (2024). Combined stress of an
+insecticide and heatwaves or elevated temperature induce community and food
+web effects in a Mediterranean freshwater ecosystem. *Water Research* 260,
+121903. <https://doi.org/10.1016/j.watres.2024.121903>

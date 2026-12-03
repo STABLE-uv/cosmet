@@ -60,9 +60,24 @@
     article (needs 'ggplot2');
   * `amador2024_paths()` gives the paths of the final model of the article;
     with the data of the package it gives its fit (chi-squared 27.44, 19
-    degrees of freedom) and its standardized coefficients.
-  'lavaan', 'piecewiseSEM' and 'nlme' are suggested packages. New vignettes:
-  `vignette("sem")` and `vignette("sem-designs")`.
+    degrees of freedom) and its standardized coefficients;
+  * responses that are not normal: with `family`, `fit_sem()` fits counts
+    (`"poisson"`, `"negative_binomial"`), positive densities (`"gamma"`),
+    proportions (`"beta"`) and presence and absence (`"binomial"`) as
+    generalized linear (mixed) models with 'glmmTMB' inside 'piecewiseSEM',
+    tests the independence claims in both directions when the links are not
+    linear (keeping the smaller p-value) and standardizes their coefficients
+    on the scale of the link (observed-empirical or latent-theoretical, as
+    'piecewiseSEM'); `sem_scenarios()` then simulates the direct, indirect
+    and total effects of each combination of stressors (the parametric
+    g-formula, with the natural direct effect), as differences and ratios of
+    expected values, averaging over mesocosms or for a mesocosm with an
+    average random intercept (`random`, no default with random intercepts);
+    `sem_effects()` gives effects on the scale of the link only along paths
+    through Gaussian responses.
+  'lavaan', 'piecewiseSEM' (2.3.0 or later), 'glmmTMB' and 'nlme' are
+  suggested packages. New vignettes: `vignette("sem")`,
+  `vignette("sem-designs")` and `vignette("sem-glmm")`.
 * New data: `amador2024_groups` (the trophic groups of the model of Amador et
   al. 2024, recovered from the table of the model), `azoxy_functions`
   (decomposition, periphyton colonisation and macrophyte growth of the
@@ -71,7 +86,11 @@
   `azoxy_links` (the potential trophic links among them from 'bwebs'), and
   `multistress`, `multistress_traits` and `multistress_functions`, a
   simulated factorial experiment of an insecticide and three temperature
-  regimes with known effects (MIT).
+  regimes with known effects (MIT), and `hermann2024`,
+  `hermann2024_functions` and `hermann2024_traits`, the phytoplankton,
+  zooplankton, macroinvertebrates and leaf litter decomposition of the
+  imidacloprid and temperature experiment of Hermann et al. (2024), with the
+  taxonomic group of each taxon (CC BY 4.0).
 * `azoxy_functions` gives the number of each mesocosm (as in
   `azoxy_exposure`) and its treatment and replicate (as in `azoxy`), so that
   the measured exposure can be joined to the counts.

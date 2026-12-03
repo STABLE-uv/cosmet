@@ -339,6 +339,9 @@ rbind(top_down = ffw$fit, bottom_up = fbu$fit)[, c("fisher_c", "fisher_p", "chis
 several stressors in a factorial design and their interactions, groups by
 size classes or functional feeding groups, paths with a delay between
 samples, comparisons of models and of periods of the experiment.
+`vignette("sem-glmm")` fits counts, densities and proportions with their own
+distributions, on the insecticide and temperature experiment of Hermann et
+al. (2024), and simulates their direct and indirect effects.
 
 ## References
 
