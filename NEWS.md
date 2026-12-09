@@ -173,6 +173,15 @@
   individuals/L), or small and large phytoplankton, are analysed in a
   single call.
 
+## Documentation
+
+* New title: "Methods in Aquatic Mesocosm Experiments" (before, "Analysis
+  of Ecotoxicological Mesocosm Experiments").
+* The package has a logo and a website, <https://stable-uv.github.io/cosmet/>,
+  with the help pages grouped by step, the vignettes and this list of
+  changes. GitHub Actions rebuilds it after every change to the main branch
+  of the public repository.
+
 ## Bug fixes
 
 * `plot_prc()`: the names of the taxa in the panel of weights no longer

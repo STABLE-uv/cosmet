@@ -1,5 +1,5 @@
 Package: cosmet
-Title: Analysis of Ecotoxicological Mesocosm Experiments
+Title: Methods in Aquatic Mesocosm Experiments
 Version: 0.1.0.9000
 Authors@R: c(
     person("Pablo", "Amador Crespo", email = "pamadorc@gmail.com",
@@ -45,7 +45,7 @@ Copyright: See the file COPYRIGHTS for the data in data/azoxy.rda,
     data in data/hermann2024.rda, data/hermann2024_functions.rda and
     data/hermann2024_traits.rda, which come from Hermann et al. (2024) under
     a CC BY 4.0 licence.
-URL: https://github.com/STABLE-uv/cosmet
+URL: https://stable-uv.github.io/cosmet/, https://github.com/STABLE-uv/cosmet
 BugReports: https://github.com/STABLE-uv/cosmet/issues
 Encoding: UTF-8
 Language: en-US

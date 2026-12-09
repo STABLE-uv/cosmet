@@ -1,7 +1,7 @@
 
 <!-- README.md is generated from README.Rmd. Edit README.Rmd and render it with devtools::build_readme() or rmarkdown::render("README.Rmd") after installing the package. -->
 
-# *cosmet*
+# *cosmet* <a href="https://stable-uv.github.io/cosmet/"><img src="man/figures/logo.png" align="right" height="139" alt="cosmet website" /></a>
 
 <!-- badges: start -->
 
@@ -186,7 +186,9 @@ and indirect effects of a structural equation model (`vignette("sem")`),
 on to designs with several stressors, delays and periods
 (`vignette("sem-designs")`) and to counts, densities and proportions
 with their own distributions (`vignette("sem-glmm")`), and explain each
-decision; the help pages give the equations and references.
+decision; the help pages give the equations and references. Both are on
+the website of the package, <https://stable-uv.github.io/cosmet/>, with
+the list of changes.
 
 ## Status
 
@@ -228,7 +230,8 @@ decision; the help pages give the equations and references.
   tests of directed separation are those of ‘piecewiseSEM’. These tests
   run when ‘piecewiseSEM’ and ‘glmmTMB’ are installed.
 - `R CMD check` runs on GitHub Actions on Linux, macOS and Windows
-  (badge above). The minimum R version (4.1.0) has not been tested.
+  (badge above), and the website is rebuilt there after every change to
+  the main branch. The minimum R version (4.1.0) has not been tested.
 
 ## Data
 

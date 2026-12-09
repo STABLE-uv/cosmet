@@ -2,7 +2,7 @@
 title: "Structural equation models of other designs: several stressors, delays and periods"
 output: rmarkdown::html_vignette
 vignette: >
-  %\VignetteIndexEntry{Structural equation models of other designs}
+  %\VignetteIndexEntry{Structural equation models of other designs: several stressors, delays and periods}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---

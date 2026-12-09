@@ -1,0 +1,108 @@
+url: https://stable-uv.github.io/cosmet/
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#004888"
+
+reference:
+- title: Data and design
+  desc: >
+    The data of an experiment, the check of its design and the scale of the
+    analyses.
+  contents:
+  - meso_data
+  - check_design
+  - transform_response
+  - taxon_eligibility
+
+- title: Effects on populations
+  desc: >
+    Each treatment against the control for every taxon and sampling date,
+    no observed effect concentrations and minimum detectable differences.
+  contents:
+  - test_control
+  - derive_noec
+  - noec_criteria
+  - noec_table
+  - calc_mdd
+
+- title: Effects on the community
+  desc: Principal response curves, their tests and the community NOECs.
+  contents:
+  - fit_prc
+  - test_prc
+  - community_noec
+
+- title: Exposure
+  desc: >
+    Measured concentrations, dissipation after each application,
+    time-weighted averages and the exposure of a NOEC.
+  contents:
+  - meso_exposure
+  - fit_dissipation
+  - predict.meso_dissipation
+  - calc_twa
+  - compare_nominal
+  - express_noec
+
+- title: Degradation kinetics
+  desc: The kinetic models of FOCUS, water-sediment studies and 'mkin'.
+  contents:
+  - fit_kinetics
+  - fit_water_sediment
+  - predict.meso_kinetics
+  - to_mkin
+
+- title: Groups of taxa
+  desc: Trophic or functional groups of the taxa and their totals by sample.
+  contents:
+  - group_rules
+  - assign_groups
+  - group_totals
+  - group_links
+
+- title: Structural equation models
+  desc: >
+    Direct, indirect and total effects of one or several stressors on groups
+    of taxa and ecosystem functions.
+  contents:
+  - sem_data
+  - sem_model
+  - fit_sem
+  - summary.meso_sem
+  - prune_sem
+  - sem_effects
+  - sem_scenarios
+  - compare_sem
+  - amador2024_paths
+
+- title: Plots
+  contents:
+  - starts_with("plot_")
+
+- title: Data sets
+  contents:
+  - azoxy
+  - azoxy_exposure
+  - azoxy_functions
+  - azoxy_traits
+  - azoxy_links
+  - amador2024_groups
+  - amador2024_thresholds
+  - hermann2024
+  - multistress
+  - water_sediment
+
+articles:
+- title: Exposure
+  navbar: ~
+  contents:
+  - exposure
+
+- title: Structural equation models
+  navbar: Structural equation models
+  contents:
+  - sem
+  - sem-designs
+  - sem-glmm
