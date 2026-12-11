@@ -23,8 +23,10 @@ for up to 100 days, as percentages of the applied radioactivity. In
 mesocosms, the concentrations measured in the water describe the exposure of
 the organisms during the experiment. This vignette goes from the first to the
 second: the kinetic evaluation of a water-sediment study following the FOCUS
-guidance on degradation kinetics (FOCUS 2014), and the expression of the
-effects found in a mesocosm in the metrics of its measured exposure.
+guidance on degradation kinetics (FOCUS 2014), the exposure in mesocosms,
+also when each treatment follows its own schedule of applications, and the
+expression of the effects found in a mesocosm in the metrics of its measured
+exposure.
 
 ```{r}
 library(cosmet)
@@ -292,6 +294,57 @@ k$endpoints[c("treatment", "period", "dt50", "dt50_lower", "dt50_upper", "chi2_e
 `fit_dissipation(method = "nonlinear")` does, and adds the FOCUS checks. With
 three sampling times per application, only SFO leaves a degree of freedom for
 the chi-square test; FOMC or DFOP would need more sampling times.
+
+### A schedule for each treatment
+
+A single application is `applications = 0` (or its time). When the
+treatments differ in the number, the timing or the dose of the applications,
+`applications` takes a data frame with one row per treatment and
+application, with its time and the nominal concentration that it adds. In
+this simulated example, one treatment receives a single pulse of 20 µg/L and
+another four weekly pulses of 5 µg/L:
+
+```{r}
+schedule <- data.frame(treatment = c("single", rep("weekly", 4)),
+                       time = c(0, 0, 7, 14, 21), nominal = c(20, 5, 5, 5, 5))
+# Concentrations that add up the doses and halve every 7 days, with a
+# measurement error of about 5 %
+conc_at <- function(treatment, time) {
+  s <- schedule[schedule$treatment == treatment & schedule$time <= time, ]
+  sum(s$nominal * exp(-log(2) / 7 * (time - s$time)))
+}
+set.seed(1)
+pulses <- expand.grid(time = c(0, 3, 7, 10, 14, 17, 21, 24, 28),
+                      mesocosm = c("C1", "C2", "S1", "S2", "W1", "W2"),
+                      stringsAsFactors = FALSE)
+pulses$treatment <- c(C = "control", S = "single", W = "weekly")[substr(pulses$mesocosm, 1, 1)]
+pulses$nominal <- c(control = 0, single = 20, weekly = 5)[pulses$treatment]
+pulses$value <- mapply(conc_at, pulses$treatment, pulses$time) *
+  exp(rnorm(nrow(pulses), sd = 0.05))
+pulses$value[pulses$treatment == "control"] <- NA
+
+p <- meso_exposure(pulses, control = "control", applications = schedule,
+                   concentration_col = "nominal", unit = "µg/L")
+p
+dis_p <- fit_dissipation(p, k_by = "series")
+dis_p
+```
+
+Each treatment follows its own schedule: its periods, fits, windows (which
+start at its first application) and the dashed lines of the plot. The weekly
+pulses build up to almost twice the nominal concentration. Here the samples
+of the application days were taken after the applications, and none right
+before them, so the trapezoidal rule cannot interpolate up to each
+application and the time-weighted averages come from the fitted curves:
+
+```{r}
+calc_twa(p, windows = c(7, 28), method = "model", fit = dis_p)[
+  c("treatment", "window", "twa", "twa_pct_nominal", "status")]
+```
+
+```{r, eval = has_plots, fig.height = 3.5}
+plot_exposure(p, fit = dis_p, xlab = "Day")
+```
 
 ### A NOEC in the metrics of exposure
 

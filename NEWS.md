@@ -181,6 +181,11 @@
   with the help pages grouped by step, the vignettes and this list of
   changes. GitHub Actions rebuilds it after every change to the main branch
   of the public repository.
+* `vignette("cosmet")` follows the experiment: first the measured exposure,
+  then the effects on the populations, whose NOECs are also given as
+  measured concentrations and time-weighted averages (`express_noec()`), and
+  last the effects on the community. The example of treatments with their
+  own schedule of applications is now in `vignette("exposure")`.
 
 ## Bug fixes
 
