@@ -1,27 +1,30 @@
 # Analysing a mesocosm experiment with cosmet
 
-This vignette goes through the classic analysis of an aquatic mesocosm
-experiment with a chemical: the effects on each population, summarised
-as no observed effect concentrations (NOEC) with their minimum
-detectable differences (MDD), and the effects on the community, with
-principal response curves (PRC), and the measured exposure, with
-dissipation rates and time-weighted average concentrations. It points
-out every decision that changes the results and the argument that
-controls it.
+This vignette goes through the analysis of an aquatic mesocosm
+experiment with a chemical in the order of the experiment: first the
+exposure, from the concentrations measured in the mesocosms, with their
+dissipation rates and time-weighted average concentrations; then the
+effects on each population, summarised as no observed effect
+concentrations (NOEC) with their minimum detectable differences (MDD),
+and expressed both as nominal concentrations and in the metrics of the
+measured exposure; and last the effects on the community, with principal
+response curves (PRC). It points out every decision that changes the
+results and the argument that controls it.
 
 ``` r
 
 library(cosmet)
 ```
 
-## The data
+## The experiment
 
 `azoxy` holds the counts of the experiment of Amador et al. (2024): 24
 outdoor mesocosms with the communities of two habitats of the Albufera
 Natural Park, a eutrophic lake and a water spring, exposed to the
 fungicide azoxystrobin (controls and 2, 20 and 200 µg/L, applied on days
 0 and 14, three mesocosms each), sampled 7 days before the first
-application and 7, 21, 35 and 56 days after it. Each habitat is a
+application and 7, 21, 35 and 56 days after it. `azoxy_exposure` holds
+the azoxystrobin measured in the same mesocosms. Each habitat is a
 separate experiment; here we use the macroinvertebrates of the eutrophic
 lake, counted as the individuals caught in two traps per mesocosm and
 date.
@@ -89,6 +92,132 @@ found, so nothing needs filling. Tables that store only the taxa found
 need `zero_fill = TRUE`, and, if some sample had no taxa at all, the
 list of analysed samples in `samples`; a mesocosm that was not sampled
 is never filled with zeros. Recorded `NA` values stay unknown.
+
+## The measured exposure
+
+The treatments are named by their nominal concentrations, the ones
+intended in the water. The azoxystrobin was measured on days 0, 7, 14
+(before and after the second application), 21 and 56.
+[`meso_exposure()`](https://stable-uv.github.io/cosmet/reference/meso_exposure.md)
+validates the measurements and assigns every sample to the application
+it follows; the column `timing` says which samples of day 14 were taken
+before the second application and which after it. Values reported as not
+detected or below 0.1 µg/L, and the lost sample, are `NA`: they are
+kept, marked as missing and never replaced.
+
+``` r
+
+expo <- subset(azoxy_exposure, habitat == "eutrophic_lake")
+e <- meso_exposure(expo, control = "0", applications = c(0, 14),
+                   mesocosm_col = "mesocosm", time_col = "day",
+                   treatment_col = "concentration", concentration_col = "concentration",
+                   value_col = "azoxystrobin", timing_col = "timing", unit = "µg/L")
+e
+#> <meso_exposure>
+#> 12 mesocosms, 63 samples: 54 measured, 0 zero, 9 missing
+#> Treatments: 0 [control], 2, 20, 200; unit µg/L
+#> Sampling times: 0, 7, 14 (before and after), 21, 56
+#> Applications at time 0, 14, each at the nominal concentration of the treatment
+```
+
+[`fit_dissipation()`](https://stable-uv.github.io/cosmet/reference/fit_dissipation.md)
+fits first-order dissipation after each application. By default it
+regresses ln C on the time since the application, with one rate constant
+per application (`k_by = "period"`) and one fit per treatment
+(`by = "treatment"`). `method = "nonlinear"` fits the untransformed
+concentrations, as FOCUS (2014) recommends, and `k_by = "series"` one
+rate constant for both applications.
+
+``` r
+
+dis <- fit_dissipation(e)
+dis
+#> <meso_dissipation>
+#> First-order dissipation: log-linear regression of ln C; one rate constant per application; one fit per treatment
+#> 95% confidence intervals (Wald, parameter uncertainty only; those of k in $estimates); k per d, DT50 and DT90 in d
+#>  treatment period n C0 (% nominal) k      DT50 DT50 CI      DT90 status
+#>  2 µg/L    1      9 2 (100%)       0.0582 11.9 [10.2, 14.3] 39.6 ok    
+#>  2 µg/L    2      9 2.4 (120%)     0.0392 17.7 [14.6, 22.3] 58.7 ok    
+#>  20 µg/L   1      9 20 (100%)      0.075  9.24 [7.46, 12.2] 30.7 ok    
+#>  20 µg/L   2      9 20.4 (102%)    0.0546 12.7 [10.6, 15.7] 42.2 ok    
+#>  200 µg/L  1      9 198 (99%)      0.0764 9.07 [7.41, 11.7] 30.1 ok    
+#>  200 µg/L  2      9 217 (108%)     0.0618 11.2 [8.96, 15]   37.3 ok
+```
+
+In this experiment the rate constant was lower after the second
+application in the three treatments; a single rate constant for both
+applications would hide it.
+
+``` r
+
+plot_exposure(e, fit = dis, xlab = "Day")
+```
+
+![](cosmet_files/figure-html/unnamed-chunk-7-1.png)
+
+The dotted line marks the nominal concentration of each treatment.
+[`compare_nominal()`](https://stable-uv.github.io/cosmet/reference/compare_nominal.md)
+compares the concentration measured right after each application with
+the nominal concentration that the application adds:
+
+``` r
+
+nom <- compare_nominal(e)
+nom[c("treatment", "application", "before", "after", "pct_nominal", "pct_added", "status")]
+#>   treatment application     before      after pct_nominal pct_added    status
+#> 1         2           1         NA   1.965941    98.29703        NA no_before
+#> 2         2           2  0.8696116   2.582520   129.12602  85.64544        ok
+#> 3        20           1         NA  20.398624   101.99312        NA no_before
+#> 4        20           2  7.1159191  20.262207   101.31104  65.73144        ok
+#> 5       200           1         NA 187.071948    93.53597        NA no_before
+#> 6       200           2 64.5619910 226.727415   113.36371  81.08271        ok
+```
+
+After the first application the measured concentrations were, on
+average, 98 % of the nominal ones (`pct_nominal`). After the second,
+they exceeded the nominal concentrations because of what remained of the
+first application, although the second application itself added less
+than its nominal concentration (`pct_added`, which needs the sample
+taken right before it; there is none before the first application).
+[`fit_dissipation()`](https://stable-uv.github.io/cosmet/reference/fit_dissipation.md)
+gives the fitted initial concentrations as a percentage of the nominal
+one (`c0_pct_nominal`).
+
+[`calc_twa()`](https://stable-uv.github.io/cosmet/reference/calc_twa.md)
+gives time-weighted average concentrations over windows that start at
+the first application, from the measured concentrations (trapezoidal
+rule, with a jump at the second application) or from the fitted curves,
+also as a percentage of the nominal concentration of the treatment
+(`twa_pct_nominal`):
+
+``` r
+
+twa <- calc_twa(e, windows = c(7, 14, 21, 56))
+twa_model <- calc_twa(e, windows = c(7, 14, 21, 56), method = "model", fit = dis)
+data.frame(twa[c("treatment", "window")], trapezoid = twa$twa, model = twa_model$twa)
+#>    treatment window  trapezoid      model
+#> 1          2      7   1.674281   1.641576
+#> 2          2     14   1.400198   1.366948
+#> 3          2     21   1.645078   1.612059
+#> 4          2     56   1.295334   1.225539
+#> 5         20      7  16.020235  15.560457
+#> 6         20     14  12.699558  12.383336
+#> 7         20     21  14.212555  13.911325
+#> 8         20     56  10.456149   9.098205
+#> 9        200      7 158.180481 152.951372
+#> 10       200     14 127.552992 121.259350
+#> 11       200     21 145.265605 139.451953
+#> 12       200     56 102.312510  88.254152
+```
+
+When the concentration declines exponentially, the straight line between
+two samples lies above the curve, so the trapezoidal averages tend to be
+larger, more so over the 35 days between days 21 and 56.
+
+Treatments with their own schedule of applications (number, timing or
+dose), the degradation kinetics of FOCUS (2014) and water-sediment
+studies are in
+[`vignette("exposure")`](https://stable-uv.github.io/cosmet/articles/exposure.md).
 
 ## Which taxa can be evaluated
 
@@ -235,7 +364,7 @@ noec_table(noec, selected = TRUE)
 plot_noec(noec, xlab = "Day")
 ```
 
-![](cosmet_files/figure-html/unnamed-chunk-11-1.png)
+![](cosmet_files/figure-html/unnamed-chunk-16-1.png)
 
 The plots colour the treatments, the NOECs and the MDD classes with a
 colour map of ‘viridisLite’, `"viridis"` by default. `palette` chooses
@@ -307,6 +436,56 @@ noec_table(nd, selected = TRUE)
 #> 4  Colymbetes fuscus larvae <NA> <NA> <NA> <NA>   2↓
 ```
 
+## NOECs in the metrics of the measured exposure
+
+The NOECs above are nominal concentrations.
+[`express_noec()`](https://stable-uv.github.io/cosmet/reference/express_noec.md)
+gives each one in the metrics of the measured exposure of its treatment:
+the initial and the largest measured concentration, and time-weighted
+averages over windows that start at the first application. A NOEC of 20
+µg/L:
+
+``` r
+
+ex20 <- express_noec(e, noec = 20, windows = c(7, 21, 56))
+ex20[c("metric", "window", "label", "pct_nominal")]
+#>    metric window label pct_nominal
+#> 1 nominal     NA    20   100.00000
+#> 2 initial     NA  20.4   101.99312
+#> 3 maximum     NA  20.4   101.99312
+#> 4     twa      7    16    80.10117
+#> 5     twa     21  14.2    71.06277
+#> 6     twa     56  10.5    52.28075
+```
+
+The NOECs of the effects selected above, as 21-day time-weighted
+averages (`noec_label` is the nominal NOEC and `label` the same NOEC as
+an average):
+
+``` r
+
+ex <- express_noec(e, noec, selected = TRUE, windows = 21)
+ex[ex$metric == "twa", c("taxon", "time", "noec_label", "label", "pct_nominal")]
+#>                        taxon time noec_label label pct_nominal
+#> 4                Chironomini   56         20  14.2    71.06277
+#> 8  Colymbetes fuscus (adult)   35          2  1.65    82.25390
+#> 12  Colymbetes fuscus larvae   56          2  1.65    82.25390
+#> 16                Micronecta   21         20  14.2    71.06277
+```
+
+The initial concentrations were close to the nominal ones (20.4 µg/L in
+the treatment of 20 µg/L), but azoxystrobin dissipated, so a NOEC of 20
+µg/L nominal is a NOEC of 14.2 µg/L as a 21-day average (71 % of the
+nominal concentration) and of 10.5 µg/L as a 56-day average. Which
+metric fits depends on the effect: the initial or the largest
+concentration for effects that follow a short exposure, a time-weighted
+average over a window chosen with `windows` for effects that build up
+with the exposure (the ecotoxicologically relevant concentration of EFSA
+2013). An exposure assessment must then compare its predicted
+concentrations with the NOEC in the same metric. `method = "model"` with
+`fit = dis` takes the averages from the fitted curves instead of the
+measured values.
+
 ## Minimum detectable differences
 
 A non-significant result is not proof that there is no effect.
@@ -348,7 +527,7 @@ undetected effect could be.
 plot_mdd(mdd, xlab = "Day")
 ```
 
-![](cosmet_files/figure-html/unnamed-chunk-15-1.png)
+![](cosmet_files/figure-html/unnamed-chunk-23-1.png)
 
 ## Community effects: principal response curves
 
@@ -401,7 +580,7 @@ test_prc(prc, n_perm = 499)
 plot_prc(prc, xlab = "Day")
 ```
 
-![](cosmet_files/figure-html/unnamed-chunk-18-1.png)
+![](cosmet_files/figure-html/unnamed-chunk-26-1.png)
 
 Taxa with positive weights follow the curves (they decline where the
 curve goes down); taxa with negative weights go the opposite way.
@@ -428,206 +607,8 @@ cn$pca
 #> 5   56 12 34.85277     ok
 ```
 
-## The measured exposure
-
-The concentrations above are nominal. `azoxy_exposure` holds the
-azoxystrobin measured in the same mesocosms on days 0, 7, 14 (before and
-after the second application), 21 and 56.
-[`meso_exposure()`](https://stable-uv.github.io/cosmet/reference/meso_exposure.md)
-validates them and assigns every sample to the application it follows;
-the column `timing` says which samples of day 14 were taken before the
-second application and which after it. Values reported as not detected
-or below 0.1 µg/L, and the lost sample, are `NA`: they are kept, marked
-as missing and never replaced.
-
-``` r
-
-expo <- subset(azoxy_exposure, habitat == "eutrophic_lake")
-e <- meso_exposure(expo, control = "0", applications = c(0, 14),
-                   mesocosm_col = "mesocosm", time_col = "day",
-                   treatment_col = "concentration", concentration_col = "concentration",
-                   value_col = "azoxystrobin", timing_col = "timing", unit = "µg/L")
-e
-#> <meso_exposure>
-#> 12 mesocosms, 63 samples: 54 measured, 0 zero, 9 missing
-#> Treatments: 0 [control], 2, 20, 200; unit µg/L
-#> Sampling times: 0, 7, 14 (before and after), 21, 56
-#> Applications at time 0, 14, each at the nominal concentration of the treatment
-```
-
-[`fit_dissipation()`](https://stable-uv.github.io/cosmet/reference/fit_dissipation.md)
-fits first-order dissipation after each application. By default it
-regresses ln C on the time since the application, with one rate constant
-per application (`k_by = "period"`) and one fit per treatment
-(`by = "treatment"`). `method = "nonlinear"` fits the untransformed
-concentrations, as FOCUS (2014) recommends, and `k_by = "series"` one
-rate constant for both applications.
-
-``` r
-
-dis <- fit_dissipation(e)
-dis
-#> <meso_dissipation>
-#> First-order dissipation: log-linear regression of ln C; one rate constant per application; one fit per treatment
-#> 95% confidence intervals (Wald, parameter uncertainty only; those of k in $estimates); k per d, DT50 and DT90 in d
-#>  treatment period n C0 (% nominal) k      DT50 DT50 CI      DT90 status
-#>  2 µg/L    1      9 2 (100%)       0.0582 11.9 [10.2, 14.3] 39.6 ok    
-#>  2 µg/L    2      9 2.4 (120%)     0.0392 17.7 [14.6, 22.3] 58.7 ok    
-#>  20 µg/L   1      9 20 (100%)      0.075  9.24 [7.46, 12.2] 30.7 ok    
-#>  20 µg/L   2      9 20.4 (102%)    0.0546 12.7 [10.6, 15.7] 42.2 ok    
-#>  200 µg/L  1      9 198 (99%)      0.0764 9.07 [7.41, 11.7] 30.1 ok    
-#>  200 µg/L  2      9 217 (108%)     0.0618 11.2 [8.96, 15]   37.3 ok
-```
-
-In this experiment the rate constant was lower after the second
-application in the three treatments; a single rate constant for both
-applications would hide it.
-
-[`calc_twa()`](https://stable-uv.github.io/cosmet/reference/calc_twa.md)
-gives time-weighted average concentrations over windows that start at
-the first application, from the measured concentrations (trapezoidal
-rule, with a jump at the second application) or from the fitted curves:
-
-``` r
-
-twa <- calc_twa(e, windows = c(7, 14, 21, 56))
-twa_model <- calc_twa(e, windows = c(7, 14, 21, 56), method = "model", fit = dis)
-data.frame(twa[c("treatment", "window")], trapezoid = twa$twa, model = twa_model$twa)
-#>    treatment window  trapezoid      model
-#> 1          2      7   1.674281   1.641576
-#> 2          2     14   1.400198   1.366948
-#> 3          2     21   1.645078   1.612059
-#> 4          2     56   1.295334   1.225539
-#> 5         20      7  16.020235  15.560457
-#> 6         20     14  12.699558  12.383336
-#> 7         20     21  14.212555  13.911325
-#> 8         20     56  10.456149   9.098205
-#> 9        200      7 158.180481 152.951372
-#> 10       200     14 127.552992 121.259350
-#> 11       200     21 145.265605 139.451953
-#> 12       200     56 102.312510  88.254152
-```
-
-When the concentration declines exponentially, the straight line between
-two samples lies above the curve, so the trapezoidal averages tend to be
-larger, more so over the 35 days between days 21 and 56.
-
-``` r
-
-plot_exposure(e, fit = dis, xlab = "Day")
-```
-
-![](cosmet_files/figure-html/unnamed-chunk-23-1.png)
-
-The dotted line marks the nominal concentration of each treatment.
-[`compare_nominal()`](https://stable-uv.github.io/cosmet/reference/compare_nominal.md)
-compares the concentration measured right after each application with
-the nominal concentration that the application adds:
-
-``` r
-
-cn <- compare_nominal(e)
-cn[c("treatment", "application", "before", "after", "pct_nominal", "pct_added", "status")]
-#>   treatment application     before      after pct_nominal pct_added    status
-#> 1         2           1         NA   1.965941    98.29703        NA no_before
-#> 2         2           2  0.8696116   2.582520   129.12602  85.64544        ok
-#> 3        20           1         NA  20.398624   101.99312        NA no_before
-#> 4        20           2  7.1159191  20.262207   101.31104  65.73144        ok
-#> 5       200           1         NA 187.071948    93.53597        NA no_before
-#> 6       200           2 64.5619910 226.727415   113.36371  81.08271        ok
-```
-
-After the first application the measured concentrations were, on
-average, 98 % of the nominal ones (`pct_nominal`). After the second,
-they exceeded the nominal concentrations because of what remained of the
-first application, although the second application itself added less
-than its nominal concentration (`pct_added`, which needs the sample
-taken right before it; there is none before the first application).
-[`fit_dissipation()`](https://stable-uv.github.io/cosmet/reference/fit_dissipation.md)
-gives the fitted initial concentrations as a percentage of the nominal
-one (`c0_pct_nominal`), and
-[`calc_twa()`](https://stable-uv.github.io/cosmet/reference/calc_twa.md)
-the time-weighted averages (`twa_pct_nominal`, relative to the nominal
-concentration of the treatment).
-
-### A schedule for each treatment
-
-A single application is `applications = 0` (or its time). When the
-treatments differ in the number, the timing or the dose of the
-applications, `applications` takes a data frame with one row per
-treatment and application, with its time and the nominal concentration
-that it adds. In this simulated example, one treatment receives a single
-pulse of 20 µg/L and another four weekly pulses of 5 µg/L:
-
-``` r
-
-schedule <- data.frame(treatment = c("single", rep("weekly", 4)),
-                       time = c(0, 0, 7, 14, 21), nominal = c(20, 5, 5, 5, 5))
-# Concentrations that add up the doses and halve every 7 days, with a
-# measurement error of about 5 %
-conc_at <- function(treatment, time) {
-  s <- schedule[schedule$treatment == treatment & schedule$time <= time, ]
-  sum(s$nominal * exp(-log(2) / 7 * (time - s$time)))
-}
-set.seed(1)
-pulses <- expand.grid(time = c(0, 3, 7, 10, 14, 17, 21, 24, 28),
-                      mesocosm = c("C1", "C2", "S1", "S2", "W1", "W2"),
-                      stringsAsFactors = FALSE)
-pulses$treatment <- c(C = "control", S = "single", W = "weekly")[substr(pulses$mesocosm, 1, 1)]
-pulses$nominal <- c(control = 0, single = 20, weekly = 5)[pulses$treatment]
-pulses$value <- mapply(conc_at, pulses$treatment, pulses$time) *
-  exp(rnorm(nrow(pulses), sd = 0.05))
-pulses$value[pulses$treatment == "control"] <- NA
-
-p <- meso_exposure(pulses, control = "control", applications = schedule,
-                   concentration_col = "nominal", unit = "µg/L")
-p
-#> <meso_exposure>
-#> 6 mesocosms, 54 samples: 36 measured, 0 zero, 18 missing
-#> Treatments: control (0) [control], weekly (5), single (20); unit µg/L
-#> Sampling times: 0, 3, 7, 10, 14, 17, 21, 24, 28
-#> Applications per treatment, time (nominal):
-#>   weekly: 0 (5), 7 (5), 14 (5), 21 (5)
-#>   single: 0 (20)
-#> Samples taken at an application time count as taken after it (no timing column)
-dis_p <- fit_dissipation(p, k_by = "series")
-dis_p
-#> <meso_dissipation>
-#> First-order dissipation: log-linear regression of ln C; one rate constant for all the applications; one fit per treatment
-#> 95% confidence intervals (Wald, parameter uncertainty only; those of k in $estimates); k per d, DT50 and DT90 in d
-#>  treatment        period n  C0 (% nominal) k     DT50 DT50 CI      DT90 status
-#>  weekly (5 µg/L)  1       4 4.99 (100%)    0.104 6.66 [6.23, 7.15] 22.1 ok    
-#>  weekly (5 µg/L)  2       4 7.8 (156%)     0.104 6.66 [6.23, 7.15] 22.1 ok    
-#>  weekly (5 µg/L)  3       4 8.91 (178%)    0.104 6.66 [6.23, 7.15] 22.1 ok    
-#>  weekly (5 µg/L)  4       6 9.47 (189%)    0.104 6.66 [6.23, 7.15] 22.1 ok    
-#>  single (20 µg/L) 1      18 20.3 (102%)    0.1   6.92 [6.75, 7.1]  23   ok
-```
-
-Each treatment follows its own schedule: its periods, fits, windows
-(which start at its first application) and the dashed lines of the plot.
-The weekly pulses build up to almost twice the nominal concentration.
-Here the samples of the application days were taken after the
-applications, and none right before them, so the trapezoidal rule cannot
-interpolate up to each application and the time-weighted averages come
-from the fitted curves:
-
-``` r
-
-calc_twa(p, windows = c(7, 28), method = "model", fit = dis_p)[
-  c("treatment", "window", "twa", "twa_pct_nominal", "status")]
-#>   treatment window       twa twa_pct_nominal status
-#> 1    weekly      7  3.542055        70.84109     ok
-#> 2    weekly     28  5.533129       110.66258     ok
-#> 3    single      7 14.597363        72.98682     ok
-#> 4    single     28  6.803065        34.01532     ok
-```
-
-``` r
-
-plot_exposure(p, fit = dis_p, xlab = "Day")
-```
-
-![](cosmet_files/figure-html/unnamed-chunk-27-1.png)
+Like those of the populations, these NOECs can be given in the metrics
+of the measured exposure with `express_noec(e, cn)`.
 
 ## References
 
@@ -642,6 +623,11 @@ Strauss T, Van den Brink PJ (2015). The minimum detectable difference
 (MDD) and the interpretation of treatment-related effects of pesticides
 in experimental ecosystems. *Environmental Science and Pollution
 Research* 22, 1160–1174. <https://doi.org/10.1007/s11356-014-3398-2>
+
+EFSA Panel on Plant Protection Products and their Residues (2013).
+Guidance on tiered risk assessment for plant protection products for
+aquatic organisms in edge-of-field surface waters. *EFSA Journal* 11(7),
+3290. <https://doi.org/10.2903/j.efsa.2013.3290>
 
 FOCUS (2014). *Generic guidance for estimating persistence and
 degradation kinetics from environmental fate studies on pesticides in EU

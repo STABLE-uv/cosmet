@@ -79,8 +79,10 @@ radioactivity. In mesocosms, the concentrations measured in the water
 describe the exposure of the organisms during the experiment. This
 vignette goes from the first to the second: the kinetic evaluation of a
 water-sediment study following the FOCUS guidance on degradation
-kinetics (FOCUS 2014), and the expression of the effects found in a
-mesocosm in the metrics of its measured exposure.</p>
+kinetics (FOCUS 2014), the exposure in mesocosms, also when each
+treatment follows its own schedule of applications, and the expression
+of the effects found in a mesocosm in the metrics of its measured
+exposure.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://stable-uv.github.io/cosmet/">cosmet</a></span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
@@ -462,6 +464,76 @@ does, and adds the FOCUS checks. With three sampling times per
 application, only SFO leaves a degree of freedom for the chi-square
 test; FOMC or DFOP would need more sampling times.</p>
 <div class="section level3">
+<h3 id="a-schedule-for-each-treatment">A schedule for each treatment<a class="anchor" aria-label="anchor" href="#a-schedule-for-each-treatment"></a>
+</h3>
+<p>A single application is <code>applications = 0</code> (or its time).
+When the treatments differ in the number, the timing or the dose of the
+applications, <code>applications</code> takes a data frame with one row
+per treatment and application, with its time and the nominal
+concentration that it adds. In this simulated example, one treatment
+receives a single pulse of 20 µg/L and another four weekly pulses of 5
+µg/L:</p>
+<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">schedule</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>treatment <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"single"</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="st">"weekly"</span>, <span class="fl">4</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>                       time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">0</span>, <span class="fl">7</span>, <span class="fl">14</span>, <span class="fl">21</span><span class="op">)</span>, nominal <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">5</span>, <span class="fl">5</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="co"># Concentrations that add up the doses and halve every 7 days, with a</span></span>
+<span><span class="co"># measurement error of about 5 %</span></span>
+<span><span class="va">conc_at</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">treatment</span>, <span class="va">time</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="va">s</span> <span class="op">&lt;-</span> <span class="va">schedule</span><span class="op">[</span><span class="va">schedule</span><span class="op">$</span><span class="va">treatment</span> <span class="op">==</span> <span class="va">treatment</span> <span class="op">&amp;</span> <span class="va">schedule</span><span class="op">$</span><span class="va">time</span> <span class="op">&lt;=</span> <span class="va">time</span>, <span class="op">]</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">s</span><span class="op">$</span><span class="va">nominal</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="op">-</span><span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">2</span><span class="op">)</span> <span class="op">/</span> <span class="fl">7</span> <span class="op">*</span> <span class="op">(</span><span class="va">time</span> <span class="op">-</span> <span class="va">s</span><span class="op">$</span><span class="va">time</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">pulses</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/expand.grid.html" class="external-link">expand.grid</a></span><span class="op">(</span>time <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">0</span>, <span class="fl">3</span>, <span class="fl">7</span>, <span class="fl">10</span>, <span class="fl">14</span>, <span class="fl">17</span>, <span class="fl">21</span>, <span class="fl">24</span>, <span class="fl">28</span><span class="op">)</span>,</span>
+<span>                      mesocosm <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"C1"</span>, <span class="st">"C2"</span>, <span class="st">"S1"</span>, <span class="st">"S2"</span>, <span class="st">"W1"</span>, <span class="st">"W2"</span><span class="op">)</span>,</span>
+<span>                      stringsAsFactors <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">pulses</span><span class="op">$</span><span class="va">treatment</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>C <span class="op">=</span> <span class="st">"control"</span>, S <span class="op">=</span> <span class="st">"single"</span>, W <span class="op">=</span> <span class="st">"weekly"</span><span class="op">)</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/substr.html" class="external-link">substr</a></span><span class="op">(</span><span class="va">pulses</span><span class="op">$</span><span class="va">mesocosm</span>, <span class="fl">1</span>, <span class="fl">1</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="va">pulses</span><span class="op">$</span><span class="va">nominal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>control <span class="op">=</span> <span class="fl">0</span>, single <span class="op">=</span> <span class="fl">20</span>, weekly <span class="op">=</span> <span class="fl">5</span><span class="op">)</span><span class="op">[</span><span class="va">pulses</span><span class="op">$</span><span class="va">treatment</span><span class="op">]</span></span>
+<span><span class="va">pulses</span><span class="op">$</span><span class="va">value</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/mapply.html" class="external-link">mapply</a></span><span class="op">(</span><span class="va">conc_at</span>, <span class="va">pulses</span><span class="op">$</span><span class="va">treatment</span>, <span class="va">pulses</span><span class="op">$</span><span class="va">time</span><span class="op">)</span> <span class="op">*</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">pulses</span><span class="op">)</span>, sd <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">pulses</span><span class="op">$</span><span class="va">value</span><span class="op">[</span><span class="va">pulses</span><span class="op">$</span><span class="va">treatment</span> <span class="op">==</span> <span class="st">"control"</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
+<span></span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/meso_exposure.html">meso_exposure</a></span><span class="op">(</span><span class="va">pulses</span>, control <span class="op">=</span> <span class="st">"control"</span>, applications <span class="op">=</span> <span class="va">schedule</span>,</span>
+<span>                   concentration_col <span class="op">=</span> <span class="st">"nominal"</span>, unit <span class="op">=</span> <span class="st">"µg/L"</span><span class="op">)</span></span>
+<span><span class="va">p</span></span>
+<span><span class="co">#&gt; &lt;meso_exposure&gt;</span></span>
+<span><span class="co">#&gt; 6 mesocosms, 54 samples: 36 measured, 0 zero, 18 missing</span></span>
+<span><span class="co">#&gt; Treatments: control (0) [control], weekly (5), single (20); unit µg/L</span></span>
+<span><span class="co">#&gt; Sampling times: 0, 3, 7, 10, 14, 17, 21, 24, 28</span></span>
+<span><span class="co">#&gt; Applications per treatment, time (nominal):</span></span>
+<span><span class="co">#&gt;   weekly: 0 (5), 7 (5), 14 (5), 21 (5)</span></span>
+<span><span class="co">#&gt;   single: 0 (20)</span></span>
+<span><span class="co">#&gt; Samples taken at an application time count as taken after it (no timing column)</span></span>
+<span><span class="va">dis_p</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/fit_dissipation.html">fit_dissipation</a></span><span class="op">(</span><span class="va">p</span>, k_by <span class="op">=</span> <span class="st">"series"</span><span class="op">)</span></span>
+<span><span class="va">dis_p</span></span>
+<span><span class="co">#&gt; &lt;meso_dissipation&gt;</span></span>
+<span><span class="co">#&gt; First-order dissipation: log-linear regression of ln C; one rate constant for all the applications; one fit per treatment</span></span>
+<span><span class="co">#&gt; 95% confidence intervals (Wald, parameter uncertainty only; those of k in $estimates); k per d, DT50 and DT90 in d</span></span>
+<span><span class="co">#&gt;  treatment        period n  C0 (% nominal) k     DT50 DT50 CI      DT90 status</span></span>
+<span><span class="co">#&gt;  weekly (5 µg/L)  1       4 4.99 (100%)    0.104 6.66 [6.23, 7.15] 22.1 ok    </span></span>
+<span><span class="co">#&gt;  weekly (5 µg/L)  2       4 7.8 (156%)     0.104 6.66 [6.23, 7.15] 22.1 ok    </span></span>
+<span><span class="co">#&gt;  weekly (5 µg/L)  3       4 8.91 (178%)    0.104 6.66 [6.23, 7.15] 22.1 ok    </span></span>
+<span><span class="co">#&gt;  weekly (5 µg/L)  4       6 9.47 (189%)    0.104 6.66 [6.23, 7.15] 22.1 ok    </span></span>
+<span><span class="co">#&gt;  single (20 µg/L) 1      18 20.3 (102%)    0.1   6.92 [6.75, 7.1]  23   ok</span></span></code></pre></div>
+<p>Each treatment follows its own schedule: its periods, fits, windows
+(which start at its first application) and the dashed lines of the plot.
+The weekly pulses build up to almost twice the nominal concentration.
+Here the samples of the application days were taken after the
+applications, and none right before them, so the trapezoidal rule cannot
+interpolate up to each application and the time-weighted averages come
+from the fitted curves:</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/calc_twa.html">calc_twa</a></span><span class="op">(</span><span class="va">p</span>, windows <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">7</span>, <span class="fl">28</span><span class="op">)</span>, method <span class="op">=</span> <span class="st">"model"</span>, fit <span class="op">=</span> <span class="va">dis_p</span><span class="op">)</span><span class="op">[</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"treatment"</span>, <span class="st">"window"</span>, <span class="st">"twa"</span>, <span class="st">"twa_pct_nominal"</span>, <span class="st">"status"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   treatment window       twa twa_pct_nominal status</span></span>
+<span><span class="co">#&gt; 1    weekly      7  3.542055        70.84109     ok</span></span>
+<span><span class="co">#&gt; 2    weekly     28  5.533129       110.66258     ok</span></span>
+<span><span class="co">#&gt; 3    single      7 14.597363        72.98682     ok</span></span>
+<span><span class="co">#&gt; 4    single     28  6.803065        34.01532     ok</span></span></code></pre></div>
+<div class="sourceCode" id="cb21"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="../reference/plot_exposure.html">plot_exposure</a></span><span class="op">(</span><span class="va">p</span>, fit <span class="op">=</span> <span class="va">dis_p</span>, xlab <span class="op">=</span> <span class="st">"Day"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="exposure_files/figure-html/unnamed-chunk-21-1.png" class="r-plt" alt="" width="768"></p>
+</div>
+<div class="section level3">
 <h3 id="a-noec-in-the-metrics-of-exposure">A NOEC in the metrics of exposure<a class="anchor" aria-label="anchor" href="#a-noec-in-the-metrics-of-exposure"></a>
 </h3>
 <p>The effects of the experiment are summarised as no-observed-effect
@@ -473,7 +545,7 @@ effects that follow a short exposure, time-weighted averages for those
 that build up with it (the ecotoxicologically relevant concentration of
 EFSA 2013). <code><a href="../reference/express_noec.html">express_noec()</a></code> gives them all, for the NOECs of
 <code><a href="../reference/derive_noec.html">derive_noec()</a></code> or for nominal concentrations:</p>
-<div class="sourceCode" id="cb19"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">ex20</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/express_noec.html">express_noec</a></span><span class="op">(</span><span class="va">e</span>, noec <span class="op">=</span> <span class="fl">20</span><span class="op">)</span></span>
 <span><span class="va">ex20</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"metric"</span>, <span class="st">"window"</span>, <span class="st">"value"</span>, <span class="st">"label"</span>, <span class="st">"pct_nominal"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;    metric window    value label pct_nominal</span></span>
@@ -486,7 +558,7 @@ EFSA 2013). <code><a href="../reference/express_noec.html">express_noec()</a></c
 <p>For the NOECs of the macroinvertebrates (here those of the taxa
 selected by <code><a href="../reference/derive_noec.html">derive_noec()</a></code>), a NOEC below the lowest
 concentration keeps its <code>&lt;</code>:</p>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb23"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">macro</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/subset.html" class="external-link">subset</a></span><span class="op">(</span><span class="va">azoxy</span>, <span class="va">community</span> <span class="op">==</span> <span class="st">"macroinvertebrates"</span> <span class="op">&amp;</span></span>
 <span>                  <span class="va">habitat</span> <span class="op">==</span> <span class="st">"eutrophic_lake"</span><span class="op">)</span></span>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/meso_data.html">meso_data</a></span><span class="op">(</span><span class="va">macro</span>, control <span class="op">=</span> <span class="st">"0"</span>, zero_fill <span class="op">=</span> <span class="cn">FALSE</span>, mesocosm_col <span class="op">=</span> <span class="st">"tank"</span>,</span>
